@@ -1,0 +1,2793 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Senedd Election Simulator</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+/* ============================================================
+   DESIGN TOKENS
+   ============================================================ */
+:root {
+  --bg:        #0d1117;
+  --surface:   #161b22;
+  --surface2:  #1c2129;
+  --surface3:  #21262d;
+  --border:    #30363d;
+  --text:      #e6edf3;
+  --text-dim:  #8b949e;
+  --text-faint:#484f58;
+  --accent:    #58a6ff;
+  --accent-bg: rgba(56,139,253,0.1);
+  --red:       #DC241f;
+  --blue:      #0087DC;
+  --green-pc:  #005B54;
+  --yellow-ld: #FDBB30;
+  --green:     #6AB023;
+  --cyan:      #12B6CF;
+  --gray:      #808080;
+  --radius:    10px;
+  --radius-sm: 6px;
+}
+
+/* ============================================================
+   RESET & BASE
+   ============================================================ */
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+html, body { overflow-x: hidden; max-width: 100vw; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ============================================================
+   HEADER
+   ============================================================ */
+.header {
+  background: linear-gradient(180deg, #1a1022 0%, var(--bg) 100%);
+  border-bottom: 1px solid var(--border);
+  padding: 1.75rem 0;
+}
+.header-inner {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.header-logo {
+  width: 40px; height: 40px;
+  background: var(--red);
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 800; font-size: 1.1rem; color: #fff;
+  flex-shrink: 0;
+}
+.header h1 { font-size: 1.4rem; font-weight: 700; letter-spacing: -0.02em; }
+.header .subtitle { color: var(--text-dim); font-size: 0.88rem; margin-top: 0.15rem; }
+
+/* ============================================================
+   LAYOUT
+   ============================================================ */
+.container { max-width: 1280px; margin: 0 auto; padding: 0 1.5rem; }
+.main-grid {
+  display: grid;
+  grid-template-columns: 340px 1fr;
+  gap: 1.5rem;
+  margin-top: 1.5rem;
+  align-items: start;
+}
+@media (max-width: 960px) {
+  .main-grid { grid-template-columns: 1fr; }
+  .input-panel .card { position: static; }
+}
+
+/* ============================================================
+   FEATURE TOGGLE BAR
+   ============================================================ */
+.toggle-bar {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.85rem 1.1rem;
+  margin-top: 1.5rem;
+}
+.toggle-bar-header {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 0.6rem;
+}
+.toggle-bar-header h3 {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-dim);
+  font-weight: 600;
+}
+.toggle-bar-actions { display: flex; gap: 0.4rem; }
+.toggle-bar-actions button {
+  font-size: 0.72rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.toggle-bar-actions button:hover { color: var(--text); border-color: var(--accent); }
+.toggle-chips { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.toggle-chip {
+  display: inline-flex; align-items: center; gap: 0.3rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 20px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 0.78rem;
+  cursor: pointer;
+  transition: all 0.15s;
+  user-select: none;
+}
+.toggle-chip:hover { border-color: var(--text-faint); color: var(--text); }
+.toggle-chip.on {
+  background: var(--accent-bg);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.toggle-chip .indicator {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--text-faint);
+  transition: background 0.15s;
+}
+.toggle-chip.on .indicator { background: var(--accent); }
+
+/* ============================================================
+   CARDS
+   ============================================================ */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.25rem;
+  margin-bottom: 1.25rem;
+}
+.card.hidden { display: none !important; }
+.card-title {
+  font-size: 0.95rem;
+  font-weight: 600;
+  margin-bottom: 0.85rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.card-title .tag {
+  font-size: 0.6rem;
+  padding: 0.12rem 0.45rem;
+  border-radius: 4px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.tag-core { background: rgba(56,139,253,0.15); color: var(--accent); }
+.tag-viz  { background: rgba(106,176,35,0.15); color: #6AB023; }
+.tag-analysis { background: rgba(210,153,34,0.15); color: #d29922; }
+
+/* ============================================================
+   INPUT PANEL (LEFT SIDEBAR)
+   ============================================================ */
+.input-panel .card { position: sticky; top: 1rem; }
+
+/* Vote inputs */
+.vote-input-row {
+  margin-bottom: 0.85rem;
+}
+.vote-input-label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.3rem;
+}
+.vote-input-label .party-swatch {
+  width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0;
+}
+.vote-input-label .party-name {
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+.vote-input-label .delta {
+  margin-left: auto;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.vote-input-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.vote-input-controls input[type="range"] {
+  flex: 1;
+  -webkit-appearance: none;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--surface3);
+  outline: none;
+}
+.vote-input-controls input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px; height: 14px; border-radius: 50%;
+  background: var(--accent);
+  cursor: pointer;
+  border: 2px solid var(--bg);
+}
+.vote-input-controls .pct-input {
+  width: 58px;
+  padding: 0.3rem 0.4rem;
+  text-align: right;
+  background: var(--surface3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+.vote-input-controls .pct-input:focus { border-color: var(--accent); outline: none; }
+.delta-pos { color: #3fb950; }
+.delta-neg { color: #f85149; }
+.delta-zero { color: var(--text-faint); }
+
+.total-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 0.65rem;
+  margin-top: 0.5rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.85rem;
+}
+.total-row .total-val { font-weight: 700; font-variant-numeric: tabular-nums; }
+.total-warn { color: #f85149; }
+.total-ok { color: #3fb950; }
+
+/* Preset scenarios */
+.presets-tabs {
+  display: flex;
+  gap: 0;
+  margin-bottom: 0.65rem;
+  border-bottom: 1px solid var(--border);
+}
+.presets-tab {
+  padding: 0.4rem 0.75rem;
+  font-size: 0.75rem;
+  color: var(--text-dim);
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  font-weight: 500;
+  transition: all 0.15s;
+}
+.presets-tab:hover { color: var(--text); }
+.presets-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+.preset-btn {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 0.45rem 0.6rem;
+  margin-bottom: 0.3rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.preset-btn:hover { border-color: var(--accent); background: var(--accent-bg); }
+.preset-btn.active { border-color: var(--accent); background: var(--accent-bg); }
+
+/* Allocation method selector */
+.method-select {
+  width: 100%;
+  padding: 0.4rem 0.6rem;
+  background: var(--surface3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: 0.85rem;
+}
+.method-select:focus { border-color: var(--accent); outline: none; }
+
+.small-label {
+  display: block;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-dim);
+  margin-bottom: 0.3rem;
+  font-weight: 600;
+}
+
+.btn-calculate {
+  display: block;
+  width: 100%;
+  padding: 0.65rem;
+  background: var(--accent);
+  border: none;
+  border-radius: var(--radius-sm);
+  color: #fff;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s;
+  margin-top: 0.75rem;
+}
+.btn-calculate:hover { background: #4090e0; }
+
+.btn-reset {
+  display: block;
+  width: 100%;
+  padding: 0.45rem;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-dim);
+  font-size: 0.8rem;
+  cursor: pointer;
+  margin-top: 0.4rem;
+  transition: all 0.15s;
+}
+.btn-reset:hover { border-color: var(--text-faint); color: var(--text); }
+
+/* ============================================================
+   HEMICYCLE
+   ============================================================ */
+.hemicycle-wrap { text-align: center; padding: 0.5rem 0; }
+.hemicycle-legend {
+  display: flex; flex-wrap: wrap; gap: 0.75rem;
+  justify-content: center;
+  margin-top: 0.75rem;
+  font-size: 0.8rem;
+}
+.hemicycle-legend-item {
+  display: flex; align-items: center; gap: 0.3rem;
+}
+.hemicycle-legend-item .swatch {
+  width: 10px; height: 10px; border-radius: 3px;
+}
+
+/* ============================================================
+   RESULTS TABLE
+   ============================================================ */
+.rtable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.83rem;
+}
+.rtable th {
+  text-align: left;
+  padding: 0.5rem 0.65rem;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-dim);
+  border-bottom: 2px solid var(--border);
+  font-weight: 600;
+}
+.rtable th.r { text-align: right; }
+.rtable td {
+  padding: 0.45rem 0.65rem;
+  border-bottom: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+}
+.rtable td.r { text-align: right; }
+.rtable tr:last-child td { border-bottom: none; }
+.rtable .row-total td { font-weight: 700; border-top: 2px solid var(--border); }
+.rtable tbody tr:hover td { background: rgba(56,139,253,0.04); }
+.table-wrap { overflow-x: auto; }
+
+/* ============================================================
+   CHARTS
+   ============================================================ */
+.charts-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.25rem;
+}
+@media (max-width: 700px) { .charts-grid { grid-template-columns: 1fr; } }
+.chart-box { position: relative; max-height: 320px; }
+
+/* ============================================================
+   METRICS
+   ============================================================ */
+.metrics-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+  gap: 0.85rem;
+}
+.metric {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.85rem 1rem;
+}
+.metric .m-label {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-dim);
+  font-weight: 600;
+}
+.metric .m-value {
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin: 0.15rem 0;
+  font-variant-numeric: tabular-nums;
+}
+.metric .m-desc { font-size: 0.73rem; color: var(--text-dim); }
+
+/* ============================================================
+   DISPROPORTIONALITY BARS
+   ============================================================ */
+.disprop-row {
+  display: flex; align-items: center; gap: 0.65rem;
+  margin-bottom: 0.45rem; font-size: 0.82rem;
+}
+.disprop-label { width: 110px; display: flex; align-items: center; gap: 0.35rem; }
+.disprop-label .swatch { width: 8px; height: 8px; border-radius: 2px; flex-shrink:0; }
+.disprop-track {
+  flex: 1; height: 18px; position: relative;
+  background: var(--surface2); border-radius: 3px;
+}
+.disprop-mid {
+  position: absolute; left: 50%; top: 0;
+  width: 1px; height: 100%; background: var(--border);
+}
+.disprop-fill {
+  position: absolute; top: 2px; height: 14px;
+  border-radius: 2px; transition: all 0.35s;
+}
+.disprop-fill.over { background: var(--accent); }
+.disprop-fill.under { background: #f85149; }
+.disprop-val {
+  width: 55px; text-align: right; font-weight: 600;
+  font-variant-numeric: tabular-nums; font-size: 0.8rem;
+}
+
+/* ============================================================
+   CONSTITUENCY TABLE
+   ============================================================ */
+.const-select {
+  width: 100%;
+  padding: 0.4rem 0.6rem;
+  background: var(--surface3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: 0.85rem;
+  margin-bottom: 0.85rem;
+}
+.const-select:focus { border-color: var(--accent); outline: none; }
+.const-seats {
+  display: flex; gap: 0.5rem; justify-content: center;
+  margin-bottom: 0.85rem; flex-wrap: wrap;
+}
+.const-seat-badge {
+  padding: 0.3rem 0.75rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #fff;
+}
+
+/* D'Hondt table */
+.dhondt-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+}
+.dhondt-table th {
+  padding: 0.35rem 0.5rem;
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-dim);
+  border-bottom: 2px solid var(--border);
+  text-align: right;
+  font-weight: 600;
+}
+.dhondt-table th:first-child { text-align: left; }
+.dhondt-table td {
+  padding: 0.3rem 0.5rem;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.dhondt-table td:first-child { text-align: left; }
+.dhondt-table .winner { background: rgba(56,139,253,0.08); font-weight: 600; }
+
+/* ============================================================
+   COALITION
+   ============================================================ */
+.coalition-chips {
+  display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.85rem;
+}
+.coalition-chip {
+  padding: 0.35rem 0.8rem;
+  border-radius: 20px;
+  border: 2px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.coalition-chip:hover { border-color: var(--text-faint); }
+.coalition-chip.sel { border-color: #3fb950; background: rgba(63,185,80,0.08); color: #3fb950; }
+.coalition-result {
+  padding: 0.85rem;
+  border-radius: var(--radius-sm);
+  text-align: center;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+.coalition-result.maj { background: rgba(63,185,80,0.08); border: 1px solid rgba(63,185,80,0.25); color: #3fb950; }
+.coalition-result.min { background: rgba(248,81,73,0.08); border: 1px solid rgba(248,81,73,0.25); color: #f85149; }
+.coalition-result.none { background: var(--surface2); border: 1px solid var(--border); color: var(--text-dim); }
+.coalition-bar {
+  height: 8px; border-radius: 4px; background: var(--surface3);
+  margin-top: 0.6rem; overflow: hidden; display: flex;
+}
+.coalition-bar div { height: 100%; transition: width 0.3s; }
+.coalition-threshold {
+  position: relative; margin-top: 0.25rem; height: 10px;
+}
+.coalition-threshold-line {
+  position: absolute; left: 50%; top: 0;
+  width: 1px; height: 10px; background: var(--text-dim);
+}
+.coalition-threshold-label {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  top: 10px; font-size: 0.68rem; color: var(--text-dim);
+}
+
+/* ============================================================
+   METHODOLOGY
+   ============================================================ */
+.method-section { margin-bottom: 0.85rem; }
+.method-toggle {
+  display: flex; align-items: center; gap: 0.4rem;
+  font-size: 0.9rem; font-weight: 600;
+  cursor: pointer; color: var(--text);
+  padding: 0.4rem 0;
+}
+.method-toggle .arrow { transition: transform 0.2s; color: var(--text-dim); font-size: 0.75rem; }
+.method-toggle .arrow.open { transform: rotate(90deg); }
+.method-body {
+  display: none; padding: 0.65rem 0.85rem;
+  background: var(--surface2); border-radius: var(--radius-sm);
+  font-size: 0.84rem; color: var(--text-dim); line-height: 1.7;
+  margin-top: 0.3rem;
+}
+.method-body.open { display: block; }
+
+/* ============================================================
+   EXPORT
+   ============================================================ */
+.export-row { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+.btn-export {
+  padding: 0.35rem 0.8rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 0.78rem;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.btn-export:hover { border-color: var(--accent); color: var(--text); }
+
+/* ============================================================
+   FOOTER
+   ============================================================ */
+.site-footer {
+  text-align: center;
+  padding: 2.5rem 1.5rem;
+  color: var(--text-faint);
+  font-size: 0.75rem;
+  border-top: 1px solid var(--border);
+  margin-top: 2rem;
+}
+.site-footer a { color: var(--text-dim); }
+
+/* ============================================================
+   REFERENCE PANE
+   ============================================================ */
+.ref-toggle-btn {
+  padding: 0.4rem 0.85rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-dim);
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition: all 0.15s;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-left: auto;
+  white-space: nowrap;
+}
+.ref-toggle-btn:hover { border-color: var(--accent); color: var(--text); }
+.ref-toggle-btn.active { border-color: var(--accent); color: var(--accent); background: var(--accent-bg); }
+.ref-toggle-btn .ref-icon {
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.ref-pane-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+}
+.ref-pane-overlay.open { display: flex; justify-content: flex-end; }
+body.ref-open { overflow: hidden; }
+
+.ref-pane-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0,0,0,0.45);
+  backdrop-filter: blur(2px);
+}
+
+.ref-pane {
+  position: relative;
+  width: 560px;
+  max-width: 90vw;
+  height: 100vh;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  overflow-y: auto;
+  box-shadow: -8px 0 30px rgba(0,0,0,0.4);
+  animation: refSlideIn 0.25s ease-out;
+  z-index: 1;
+}
+@keyframes refSlideIn {
+  from { transform: translateX(100%); }
+  to   { transform: translateX(0); }
+}
+
+.ref-pane-header {
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 1.25rem 1.5rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  z-index: 2;
+}
+.ref-pane-header h2 {
+  font-size: 1.1rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.ref-pane-close {
+  width: 32px; height: 32px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 1.1rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s;
+}
+.ref-pane-close:hover { border-color: #f85149; color: #f85149; }
+
+.ref-pane-body {
+  padding: 1.25rem 1.5rem 3rem;
+}
+.ref-pane-intro {
+  color: var(--text-dim);
+  font-size: 0.85rem;
+  line-height: 1.65;
+  margin-bottom: 1.5rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.ref-section {
+  margin-bottom: 1.25rem;
+}
+.ref-section-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--text);
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--radius-sm);
+  transition: background 0.15s;
+  line-height: 1.4;
+}
+.ref-section-toggle:hover { background: var(--surface2); }
+.ref-section-toggle .ref-arrow {
+  color: var(--text-faint);
+  font-size: 0.7rem;
+  transition: transform 0.2s;
+  margin-top: 0.25rem;
+  flex-shrink: 0;
+}
+.ref-section-toggle .ref-arrow.open { transform: rotate(90deg); }
+.ref-section-tag {
+  font-size: 0.58rem;
+  padding: 0.1rem 0.4rem;
+  border-radius: 3px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-left: 0.3rem;
+  vertical-align: middle;
+  flex-shrink: 0;
+  margin-top: 0.15rem;
+}
+.ref-tag-math    { background: rgba(163,113,247,0.15); color: #a371f7; }
+.ref-tag-context { background: rgba(56,139,253,0.15); color: var(--accent); }
+.ref-tag-data    { background: rgba(210,153,34,0.15); color: #d29922; }
+.ref-tag-viz     { background: rgba(106,176,35,0.15); color: #6AB023; }
+
+.ref-section-body {
+  display: none;
+  padding: 0.75rem 0.75rem 0.75rem 1.75rem;
+  font-size: 0.84rem;
+  color: var(--text-dim);
+  line-height: 1.75;
+}
+.ref-section-body.open { display: block; }
+.ref-section-body p { margin-bottom: 0.65rem; }
+.ref-section-body p:last-child { margin-bottom: 0; }
+
+.ref-formula {
+  display: block;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.65rem 0.85rem;
+  margin: 0.6rem 0;
+  font-family: "SF Mono", "Fira Code", "Cascadia Code", monospace;
+  font-size: 0.82rem;
+  color: var(--text);
+  line-height: 1.6;
+  overflow-x: hidden;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.ref-links {
+  margin-top: 0.6rem;
+  padding-top: 0.5rem;
+  border-top: 1px dashed var(--border);
+}
+.ref-links-label {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-faint);
+  font-weight: 600;
+  margin-bottom: 0.3rem;
+}
+.ref-link {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0;
+  font-size: 0.8rem;
+  color: var(--accent);
+  text-decoration: none;
+  transition: color 0.15s;
+}
+.ref-link:hover { color: #79c0ff; text-decoration: underline; }
+.ref-link-icon {
+  font-size: 0.7rem;
+  flex-shrink: 0;
+}
+
+.ref-callout {
+  background: var(--accent-bg);
+  border-left: 3px solid var(--accent);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  padding: 0.6rem 0.85rem;
+  margin: 0.6rem 0;
+  font-size: 0.82rem;
+  color: var(--text);
+}
+.ref-callout strong { color: var(--accent); }
+
+.ref-table-mini {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+  margin: 0.5rem 0;
+}
+.ref-table-mini th {
+  text-align: left;
+  padding: 0.3rem 0.5rem;
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-dim);
+  border-bottom: 1px solid var(--border);
+  font-weight: 600;
+}
+.ref-table-mini td {
+  padding: 0.3rem 0.5rem;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-dim);
+}
+
+/* ============================================================
+   MOBILE BOTTOM SHEETS & FABs
+   ============================================================ */
+.mobile-fab-bar {
+  display: none; /* shown only on mobile via media query */
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 900;
+  padding: 0.65rem 0.75rem;
+  padding-bottom: calc(0.65rem + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(transparent, var(--bg) 30%);
+  gap: 0.5rem;
+  pointer-events: none;
+}
+.mobile-fab {
+  pointer-events: auto;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.75rem 1rem;
+  border-radius: 28px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+  transition: all 0.15s;
+  min-height: 48px;
+}
+.mobile-fab:active { transform: scale(0.97); }
+.mobile-fab-icon { font-size: 1.1rem; }
+.mobile-fab--accent { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+.mobile-sheet-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+.mobile-sheet-overlay.open { display: flex; }
+body.sheet-open { overflow: hidden; }
+.mobile-sheet-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0,0,0,0.5);
+  backdrop-filter: blur(2px);
+}
+.mobile-sheet {
+  position: relative;
+  z-index: 1;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  border-radius: 16px 16px 0 0;
+  max-height: 85vh;
+  max-width: 100vw;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  animation: sheetUp 0.25s ease-out;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@keyframes sheetUp {
+  from { transform: translateY(100%); }
+  to   { transform: translateY(0); }
+}
+.mobile-sheet-handle {
+  display: flex;
+  justify-content: center;
+  padding: 0.6rem 0 0.3rem;
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+  z-index: 2;
+  border-radius: 16px 16px 0 0;
+}
+.mobile-sheet-handle::after {
+  content: '';
+  width: 36px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--text-faint);
+}
+.mobile-sheet-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.5rem 1.25rem 0.75rem;
+  position: sticky;
+  top: 28px;
+  background: var(--surface);
+  z-index: 2;
+}
+.mobile-sheet-header h3 {
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+.mobile-sheet-close {
+  width: 32px; height: 32px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 1.1rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.mobile-sheet-body {
+  padding: 0.25rem 1.25rem 1.5rem;
+  overflow-x: hidden;
+  max-width: 100%;
+}
+
+/* Constituency cards (mobile) */
+.const-card-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.65rem;
+}
+.const-card {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.65rem 0.75rem;
+}
+.const-card-name {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 0.35rem;
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+.const-card-seats {
+  display: flex;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+}
+.const-card-seat {
+  padding: 0.15rem 0.45rem;
+  border-radius: 3px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #fff;
+}
+
+/* D'Hondt round cards (mobile) */
+.dhondt-rounds { display: flex; flex-direction: column; gap: 0.5rem; }
+.dhondt-round-card {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.6rem 0.75rem;
+}
+.dhondt-round-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.3rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.dhondt-round-quotients {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  font-size: 0.72rem;
+  color: var(--text-dim);
+}
+.dhondt-q {
+  padding: 0.15rem 0.4rem;
+  border-radius: 3px;
+  background: var(--surface3);
+}
+.dhondt-q.winner {
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+/* ============================================================
+   MOBILE OPTIMIZATIONS
+   ============================================================ */
+@media (max-width: 600px) {
+
+  /* Kill all horizontal scroll */
+  html { overflow-x: clip; }
+
+  /* Header */
+  .header { padding: 0.75rem 0; overflow: hidden; }
+  .header-inner {
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    padding: 0 0.75rem;
+    max-width: 100%;
+  }
+  .header-logo { width: 30px; height: 30px; font-size: 0.85rem; border-radius: 6px; }
+  .header h1 { font-size: 1rem; }
+  .header .subtitle { font-size: 0.68rem; max-width: 100%; }
+  .ref-toggle-btn { padding: 0.35rem 0.55rem; font-size: 0.78rem; }
+  .ref-toggle-btn .ref-btn-text { display: none; }
+
+  /* Hide toggle bar and input panel — replaced by FABs */
+  .toggle-bar { display: none !important; }
+  .input-panel { display: none !important; }
+
+  /* Show FAB bar */
+  .mobile-fab-bar { display: flex; }
+
+  /* Container + grid */
+  .container { padding: 0 0.5rem; max-width: 100%; overflow: hidden; }
+  .main-grid {
+    display: block;
+    margin-top: 0.5rem;
+    max-width: 100%;
+  }
+
+  /* Bottom padding for FAB bar */
+  .site-footer { padding-bottom: 5rem; }
+
+  /* Cards */
+  .card {
+    padding: 0.75rem;
+    margin-bottom: 0.75rem;
+    border-radius: 8px;
+  }
+  .card-title { font-size: 0.85rem; margin-bottom: 0.6rem; }
+  .card-title .tag { font-size: 0.55rem; }
+
+  /* Hemicycle — hero treatment */
+  #f-hemicycle {
+    padding: 0.5rem 0.25rem 0.75rem;
+    border: none;
+    background: transparent;
+    margin-bottom: 0.5rem;
+  }
+  #f-hemicycle .card-title { justify-content: center; font-size: 0.78rem; color: var(--text-dim); margin-bottom: 0.25rem; }
+  .hemicycle-wrap { padding: 0; }
+  .hemicycle-legend { font-size: 0.7rem; gap: 0.45rem; margin-top: 0.5rem; }
+
+  /* Tables — no horizontal scroll on mobile */
+  .table-wrap { overflow: hidden; }
+  .rtable { font-size: 0.75rem; table-layout: fixed; width: 100%; }
+  .rtable th { padding: 0.35rem 0.25rem; font-size: 0.6rem; letter-spacing: 0; white-space: nowrap; }
+  .rtable td { padding: 0.35rem 0.25rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; word-break: break-all; }
+
+  /* Global text overflow guard */
+  p, span, div, td, th, li, a, strong, em, label { overflow-wrap: break-word; word-wrap: break-word; }
+
+  /* Charts */
+  .charts-grid { gap: 0.75rem; }
+  .chart-box { max-height: 240px; }
+
+  /* Metrics */
+  .metrics-row {
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+  }
+  .metric { padding: 0.6rem 0.7rem; }
+  .metric .m-label { font-size: 0.62rem; }
+  .metric .m-value { font-size: 1.15rem; }
+  .metric .m-desc { font-size: 0.68rem; }
+
+  /* Disproportionality */
+  .disprop-row { gap: 0.4rem; font-size: 0.78rem; }
+  .disprop-label { width: 55px; font-size: 0.73rem; gap: 0.2rem; }
+  .disprop-label .swatch { width: 6px; height: 6px; }
+  .disprop-val { width: 45px; font-size: 0.72rem; }
+
+  /* Constituency */
+  .const-select { min-height: 40px; font-size: 0.82rem; }
+  .const-seat-badge { padding: 0.2rem 0.5rem; font-size: 0.75rem; }
+
+  /* Coalition */
+  .coalition-chip { padding: 0.4rem 0.65rem; font-size: 0.78rem; min-height: 38px; }
+  .coalition-result { font-size: 0.82rem; padding: 0.7rem; word-break: break-word; }
+
+  /* Methodology */
+  .method-toggle { font-size: 0.85rem; min-height: 40px; }
+  .method-body { font-size: 0.8rem; padding: 0.55rem 0.7rem; }
+
+  /* Export */
+  .btn-export { padding: 0.4rem 0.7rem; min-height: 36px; }
+
+  /* Footer */
+  .site-footer { padding: 1.5rem 0.75rem; font-size: 0.68rem; margin-top: 1rem; }
+
+  /* Reference pane — full screen */
+  .ref-pane { width: 100%; max-width: 100%; }
+  .ref-pane-header { padding: 0.85rem 1rem; }
+  .ref-pane-header h2 { font-size: 0.95rem; }
+  .ref-pane-body { padding: 0.85rem 1rem 2.5rem; max-width: 100%; }
+  .ref-section-toggle { font-size: 0.84rem; padding: 0.5rem 0.4rem; min-height: 44px; }
+  .ref-section-body { padding: 0.6rem 0.4rem 0.6rem 1rem; font-size: 0.8rem; max-width: 100%; overflow: hidden; }
+  .ref-formula { font-size: 0.72rem; padding: 0.5rem 0.6rem; overflow: hidden; word-break: break-all; white-space: pre-wrap; }
+  .ref-link { padding: 0.3rem 0; min-height: 36px; font-size: 0.76rem; overflow: hidden; text-overflow: ellipsis; }
+  .ref-table-mini { font-size: 0.72rem; table-layout: fixed; width: 100%; }
+  .ref-table-mini th { font-size: 0.62rem; padding: 0.25rem 0.35rem; }
+  .ref-table-mini td { padding: 0.25rem 0.35rem; overflow: hidden; text-overflow: ellipsis; }
+  .ref-callout { font-size: 0.78rem; padding: 0.5rem 0.7rem; overflow-wrap: break-word; }
+}
+
+/* — Extra small (iPhone SE / 375px) — */
+@media (max-width: 380px) {
+  .header-inner { padding: 0 0.5rem; }
+  .header h1 { font-size: 0.95rem; }
+  .header .subtitle { display: none; }
+  .container { padding: 0 0.35rem; }
+  .card { padding: 0.6rem; }
+  .metrics-row { grid-template-columns: 1fr; }
+  .disprop-label { width: 42px; }
+  .rtable { font-size: 0.7rem; }
+  .rtable th { padding: 0.3rem 0.2rem; }
+  .rtable td { padding: 0.3rem 0.2rem; }
+  .mobile-fab { font-size: 0.82rem; padding: 0.7rem 0.75rem; }
+}
+</style>
+</head>
+<body>
+
+<!-- ============================================================
+     HEADER
+     ============================================================ -->
+<div class="header">
+  <div class="header-inner">
+    <div class="header-logo">S</div>
+    <div>
+      <h1>Senedd Election Simulator</h1>
+      <div class="subtitle">Model the new 96-seat Senedd under closed-list D'Hondt PR &mdash; 16 constituencies &times; 6 seats</div>
+    </div>
+    <button class="ref-toggle-btn" id="refToggleBtn" onclick="toggleRefPane()">
+      <span class="ref-icon">&#x1F4D6;</span><span class="ref-btn-text"> Reference &amp; Math</span>
+    </button>
+  </div>
+</div>
+
+<!-- ============================================================
+     FEATURE TOGGLES
+     ============================================================ -->
+<div class="container">
+  <div class="toggle-bar">
+    <div class="toggle-bar-header">
+      <h3>Features</h3>
+      <div class="toggle-bar-actions">
+        <button onclick="toggleAllFeatures(true)">All on</button>
+        <button onclick="toggleAllFeatures(false)">All off</button>
+      </div>
+    </div>
+    <div class="toggle-chips" id="toggleChips"></div>
+  </div>
+</div>
+
+<!-- ============================================================
+     MAIN LAYOUT
+     ============================================================ -->
+<div class="container">
+  <div class="main-grid">
+
+    <!-- LEFT: INPUT PANEL -->
+    <div class="input-panel">
+
+      <!-- Vote share inputs -->
+      <div class="card" id="f-inputs">
+        <div class="card-title">Vote Shares <span class="tag tag-core">Core</span></div>
+        <div id="voteInputs"></div>
+        <div class="total-row">
+          <span>Total</span>
+          <span class="total-val" id="totalPct">100.0%</span>
+        </div>
+        <div style="margin-top:0.85rem;">
+          <span class="small-label">Allocation Method</span>
+          <select class="method-select" id="allocMethod" onchange="calculate()">
+            <option value="dhondt">D'Hondt (standard)</option>
+            <option value="sainte-lague">Sainte-Lagu&euml;</option>
+            <option value="hare">Hare / Largest Remainder</option>
+          </select>
+        </div>
+        <button class="btn-calculate" onclick="calculate()">Calculate Results</button>
+        <button class="btn-reset" onclick="resetToBaseline()">Reset to Baseline</button>
+      </div>
+
+      <!-- Presets -->
+      <div class="card" id="f-presets">
+        <div class="card-title">Preset Scenarios</div>
+        <div class="presets-tabs" id="presetTabs"></div>
+        <div id="presetList"></div>
+      </div>
+
+    </div>
+
+    <!-- RIGHT: RESULTS -->
+    <div class="results-panel">
+
+      <!-- Hemicycle -->
+      <div class="card" id="f-hemicycle">
+        <div class="card-title">Parliament <span class="tag tag-viz">Visualization</span></div>
+        <div class="hemicycle-wrap">
+          <svg id="hemicycleSvg" viewBox="0 0 600 320" style="width:100%;max-width:600px;"></svg>
+        </div>
+        <div class="hemicycle-legend" id="hemicycleLegend"></div>
+      </div>
+
+      <!-- Results Table -->
+      <div class="card" id="f-table">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.85rem;">
+          <div class="card-title" style="margin-bottom:0;">Results <span class="tag tag-core">Core</span></div>
+          <div class="export-row">
+            <button class="btn-export" onclick="exportCSV()">CSV</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="rtable" id="resultsTable"></table>
+        </div>
+      </div>
+
+      <!-- Charts -->
+      <div class="card" id="f-charts">
+        <div class="card-title">Vote % vs Seat % <span class="tag tag-viz">Chart</span></div>
+        <div class="charts-grid">
+          <div class="chart-box"><canvas id="barChart"></canvas></div>
+          <div class="chart-box"><canvas id="doughnutChart"></canvas></div>
+        </div>
+      </div>
+
+      <!-- Disproportionality -->
+      <div class="card" id="f-disprop">
+        <div class="card-title">Disproportionality <span class="tag tag-analysis">Analysis</span></div>
+        <div id="dispropBars"></div>
+      </div>
+
+      <!-- Metrics -->
+      <div class="card" id="f-metrics">
+        <div class="card-title">Proportionality Metrics <span class="tag tag-analysis">Analysis</span></div>
+        <div class="metrics-row" id="metricsRow"></div>
+      </div>
+
+      <!-- Constituency breakdown -->
+      <div class="card" id="f-constituency">
+        <div class="card-title">Constituency Breakdown <span class="tag tag-analysis">Analysis</span></div>
+        <select class="const-select" id="constSelect" onchange="renderConstituency()">
+          <option value="all">All Constituencies (summary)</option>
+        </select>
+        <div id="constContent"></div>
+      </div>
+
+      <!-- D'Hondt explainer -->
+      <div class="card" id="f-dhondt">
+        <div class="card-title">D'Hondt Step-by-Step <span class="tag tag-analysis">Explainer</span></div>
+        <p style="font-size:0.82rem;color:var(--text-dim);margin-bottom:0.85rem;">
+          See exactly how seats are allocated round by round. Select a constituency above, then view the quotient table below.
+        </p>
+        <div class="table-wrap" id="dhondtContent"></div>
+      </div>
+
+      <!-- Coalition builder -->
+      <div class="card" id="f-coalition">
+        <div class="card-title">Coalition Builder</div>
+        <p style="font-size:0.82rem;color:var(--text-dim);margin-bottom:0.85rem;">
+          Select parties to form a government. Majority requires <strong id="majThreshold">49</strong> of 96 seats.
+        </p>
+        <div class="coalition-chips" id="coalitionChips"></div>
+        <div class="coalition-bar" id="coalitionBar"></div>
+        <div class="coalition-threshold" id="coalitionThreshold">
+          <div class="coalition-threshold-line"></div>
+          <div class="coalition-threshold-label">majority</div>
+        </div>
+        <div class="coalition-result none" id="coalitionResult" style="margin-top:1.25rem;">
+          Select parties above
+        </div>
+      </div>
+
+      <!-- Methodology -->
+      <div class="card" id="f-methodology">
+        <div class="card-title">Methodology</div>
+        <div id="methodContent"></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<div class="site-footer">
+  Senedd Election Simulator &mdash; Modelling the reformed 96-seat Senedd Cymru under closed-list D'Hondt PR<br>
+  Based on the work of <a href="https://jaclarner.github.io/senedd_etholiad_sim" target="_blank">Jac Larner, Wales Governance Centre, Cardiff University</a>
+</div>
+
+<!-- ============================================================
+     MOBILE FABs
+     ============================================================ -->
+<div class="mobile-fab-bar" id="mobileFabBar">
+  <button class="mobile-fab mobile-fab--accent" onclick="openSheet('votes')">
+    <span class="mobile-fab-icon">&#x2696;</span> Adjust Votes
+  </button>
+  <button class="mobile-fab" onclick="openSheet('features')">
+    <span class="mobile-fab-icon">&#x2699;</span> Features
+  </button>
+</div>
+
+<!-- ============================================================
+     MOBILE: VOTE SHARES SHEET
+     ============================================================ -->
+<div class="mobile-sheet-overlay" id="sheetVotes">
+  <div class="mobile-sheet-backdrop" onclick="closeSheet('votes')"></div>
+  <div class="mobile-sheet">
+    <div class="mobile-sheet-handle"></div>
+    <div class="mobile-sheet-header">
+      <h3>Adjust Votes</h3>
+      <button class="mobile-sheet-close" onclick="closeSheet('votes')">&times;</button>
+    </div>
+    <div class="mobile-sheet-body" id="sheetVotesBody">
+      <!-- Populated by JS -->
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     MOBILE: FEATURES SHEET
+     ============================================================ -->
+<div class="mobile-sheet-overlay" id="sheetFeatures">
+  <div class="mobile-sheet-backdrop" onclick="closeSheet('features')"></div>
+  <div class="mobile-sheet">
+    <div class="mobile-sheet-handle"></div>
+    <div class="mobile-sheet-header">
+      <h3>Features</h3>
+      <button class="mobile-sheet-close" onclick="closeSheet('features')">&times;</button>
+    </div>
+    <div class="mobile-sheet-body" id="sheetFeaturesBody">
+      <!-- Populated by JS -->
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     REFERENCE PANE
+     ============================================================ -->
+<div class="ref-pane-overlay" id="refPaneOverlay">
+  <div class="ref-pane-backdrop" onclick="toggleRefPane()"></div>
+  <div class="ref-pane">
+    <div class="ref-pane-header">
+      <h2>&#x1F4D6; Reference &amp; Math</h2>
+      <button class="ref-pane-close" onclick="toggleRefPane()">&times;</button>
+    </div>
+    <div class="ref-pane-body" id="refPaneBody"></div>
+  </div>
+</div>
+
+<!-- ============================================================
+     SCRIPT
+     ============================================================ -->
+<script>
+// ================================================================
+// DATA
+// ================================================================
+const PARTIES = [
+  { key: "labour",    name: "Labour",            abbr: "Lab",  color: "#DC241f", ideology: 3.5 },
+  { key: "plaid",     name: "Plaid Cymru",       abbr: "PC",   color: "#005B54", ideology: 3.0 },
+  { key: "conservative", name: "Conservatives",  abbr: "Con",  color: "#0087DC", ideology: 7.0 },
+  { key: "libdem",    name: "Liberal Democrats",  abbr: "LD",   color: "#FDBB30", ideology: 5.0 },
+  { key: "green",     name: "Greens",            abbr: "Grn",  color: "#6AB023", ideology: 2.5 },
+  { key: "reform",    name: "Reform",            abbr: "Ref",  color: "#12B6CF", ideology: 8.5 },
+  { key: "other",     name: "Other",             abbr: "Oth",  color: "#808080", ideology: 5.0 },
+];
+
+const BASELINE = { labour: 38.4, plaid: 22.4, conservative: 25.1, libdem: 4.2, green: 3.6, reform: 4.1, other: 2.2 };
+
+// 16 constituencies — baseline local vote shares (estimated from 2021 Senedd + boundary changes)
+const CONSTITUENCIES = [
+  { name: "Bangor Aberconwy & Ynys Môn",  votes: { labour: 28.5, plaid: 35.2, conservative: 22.1, libdem: 3.8, green: 3.5, reform: 4.7, other: 2.2 }, electorate: 54000 },
+  { name: "Clwyd East & North",            votes: { labour: 32.0, plaid: 15.8, conservative: 33.5, libdem: 4.5, green: 2.8, reform: 8.2, other: 3.2 }, electorate: 56000 },
+  { name: "Alyn & Deeside / Wrexham",      votes: { labour: 40.2, plaid: 14.1, conservative: 27.8, libdem: 4.8, green: 3.2, reform: 7.5, other: 2.4 }, electorate: 58000 },
+  { name: "Dwyfor Meirionnydd & Montgomeryshire", votes: { labour: 18.5, plaid: 38.6, conservative: 22.4, libdem: 8.5, green: 4.8, reform: 4.0, other: 3.2 }, electorate: 48000 },
+  { name: "Ceredigion Preseli & Pembrokeshire", votes: { labour: 22.1, plaid: 28.5, conservative: 26.8, libdem: 7.2, green: 5.5, reform: 6.1, other: 3.8 }, electorate: 55000 },
+  { name: "Caerfyrddin & Llanelli",        votes: { labour: 33.8, plaid: 32.1, conservative: 18.5, libdem: 3.2, green: 4.0, reform: 5.8, other: 2.6 }, electorate: 57000 },
+  { name: "Gower & Swansea West",          votes: { labour: 47.2, plaid: 14.8, conservative: 20.5, libdem: 5.8, green: 4.5, reform: 4.0, other: 3.2 }, electorate: 56000 },
+  { name: "Brecon, Radnor & Neath / Swansea East", votes: { labour: 38.5, plaid: 16.2, conservative: 24.8, libdem: 7.5, green: 3.8, reform: 5.5, other: 3.7 }, electorate: 55000 },
+  { name: "Aberafan Maesteg & Rhondda / Ogmore", votes: { labour: 55.2, plaid: 22.8, conservative: 10.1, libdem: 2.0, green: 3.2, reform: 4.5, other: 2.2 }, electorate: 54000 },
+  { name: "Merthyr Tydfil & Pontypridd",   votes: { labour: 51.8, plaid: 20.5, conservative: 13.2, libdem: 2.8, green: 3.5, reform: 5.5, other: 2.7 }, electorate: 55000 },
+  { name: "Blaenau Gwent, Rhymney & Caerphilly", votes: { labour: 52.5, plaid: 18.2, conservative: 14.5, libdem: 2.5, green: 2.8, reform: 6.8, other: 2.7 }, electorate: 56000 },
+  { name: "Monmouthshire & Torfaen",       votes: { labour: 35.8, plaid: 10.5, conservative: 34.2, libdem: 5.2, green: 3.8, reform: 7.5, other: 3.0 }, electorate: 57000 },
+  { name: "Newport East & Newport West / Islwyn", votes: { labour: 48.5, plaid: 12.8, conservative: 21.2, libdem: 3.5, green: 3.0, reform: 7.8, other: 3.2 }, electorate: 58000 },
+  { name: "Cardiff West & Cardiff South / Penarth", votes: { labour: 44.8, plaid: 16.5, conservative: 20.2, libdem: 5.5, green: 6.2, reform: 3.5, other: 3.3 }, electorate: 60000 },
+  { name: "Cardiff North & Cardiff East",  votes: { labour: 36.2, plaid: 12.8, conservative: 28.5, libdem: 8.2, green: 5.8, reform: 4.5, other: 4.0 }, electorate: 59000 },
+  { name: "Bridgend & Vale of Glamorgan",  votes: { labour: 38.5, plaid: 14.2, conservative: 30.2, libdem: 4.0, green: 3.5, reform: 6.5, other: 3.1 }, electorate: 58000 },
+];
+
+const TOTAL_SEATS = 96;
+const SEATS_PER_CONST = 6;
+const MAJORITY = Math.floor(TOTAL_SEATS / 2) + 1;
+
+// Preset scenarios
+const PRESET_CATEGORIES = [
+  {
+    label: "Historical",
+    presets: [
+      { name: "2021 Baseline", shares: { labour: 38.4, plaid: 22.4, conservative: 25.1, libdem: 4.2, green: 3.6, reform: 4.1, other: 2.2 } },
+      { name: "2024 General Election", shares: { labour: 37.0, plaid: 15.2, conservative: 18.3, libdem: 5.8, green: 4.5, reform: 16.5, other: 2.7 } },
+    ]
+  },
+  {
+    label: "Polling",
+    presets: [
+      { name: "Recent Polling Avg", shares: { labour: 28.0, plaid: 24.0, conservative: 17.0, libdem: 5.0, green: 5.0, reform: 18.0, other: 3.0 } },
+      { name: "YouGov Jan 2026", shares: { labour: 26.0, plaid: 25.0, conservative: 16.0, libdem: 5.0, green: 5.0, reform: 20.0, other: 3.0 } },
+    ]
+  },
+  {
+    label: "Hypothetical",
+    presets: [
+      { name: "Labour Surge", shares: { labour: 50.0, plaid: 18.0, conservative: 16.0, libdem: 4.0, green: 4.0, reform: 5.0, other: 3.0 } },
+      { name: "Plaid Cymru Surge", shares: { labour: 28.0, plaid: 38.0, conservative: 16.0, libdem: 4.0, green: 5.0, reform: 6.0, other: 3.0 } },
+      { name: "Reform Surge", shares: { labour: 26.0, plaid: 20.0, conservative: 14.0, libdem: 4.0, green: 3.0, reform: 30.0, other: 3.0 } },
+      { name: "Green / Lib Dem Surge", shares: { labour: 26.0, plaid: 18.0, conservative: 16.0, libdem: 14.0, green: 14.0, reform: 8.0, other: 4.0 } },
+    ]
+  },
+];
+
+// ================================================================
+// STATE
+// ================================================================
+let voteShares = { ...BASELINE };
+let results = null; // { national: [{party, votes, seats, seatPct}], constituencies: [...] }
+let coalitionSet = new Set();
+let activePresetTab = 0;
+let constResults = []; // per-constituency detailed results
+
+// ================================================================
+// FEATURES
+// ================================================================
+const FEATURES = [
+  { id: "inputs",       label: "Vote Inputs",     on: true },
+  { id: "presets",      label: "Presets",          on: true },
+  { id: "hemicycle",    label: "Hemicycle",        on: true },
+  { id: "table",        label: "Results Table",    on: true },
+  { id: "charts",       label: "Charts",           on: true },
+  { id: "disprop",      label: "Disproportionality", on: true },
+  { id: "metrics",      label: "Metrics",          on: true },
+  { id: "constituency", label: "Constituencies",   on: false },
+  { id: "dhondt",       label: "D'Hondt Explainer", on: false },
+  { id: "coalition",    label: "Coalition Builder", on: false },
+  { id: "methodology",  label: "Methodology",      on: false },
+];
+
+let featureState = {};
+FEATURES.forEach(f => featureState[f.id] = f.on);
+
+function buildToggleChips() {
+  const el = document.getElementById("toggleChips");
+  el.innerHTML = FEATURES.map(f =>
+    `<button class="toggle-chip ${featureState[f.id] ? 'on' : ''}" data-fid="${f.id}" onclick="toggleFeature('${f.id}')">
+      <span class="indicator"></span>${f.label}
+    </button>`
+  ).join("");
+}
+
+function toggleFeature(id) {
+  featureState[id] = !featureState[id];
+  applyVisibility();
+  buildToggleChips();
+}
+
+function toggleAllFeatures(state) {
+  FEATURES.forEach(f => featureState[f.id] = state);
+  applyVisibility();
+  buildToggleChips();
+}
+
+function applyVisibility() {
+  FEATURES.forEach(f => {
+    const el = document.getElementById("f-" + f.id);
+    if (el) el.classList.toggle("hidden", !featureState[f.id]);
+  });
+}
+
+// ================================================================
+// ALLOCATION METHODS
+// ================================================================
+function dhondt(votes, seats) {
+  const n = votes.length;
+  const alloc = new Array(n).fill(0);
+  const rounds = [];
+  for (let s = 0; s < seats; s++) {
+    let maxQ = -1, maxI = 0;
+    const quotients = [];
+    for (let i = 0; i < n; i++) {
+      const q = votes[i] / (alloc[i] + 1);
+      quotients.push(q);
+      if (q > maxQ) { maxQ = q; maxI = i; }
+    }
+    alloc[maxI]++;
+    rounds.push({ winner: maxI, quotients: [...quotients], allocAfter: [...alloc] });
+  }
+  return { alloc, rounds };
+}
+
+function sainteLague(votes, seats) {
+  const n = votes.length;
+  const alloc = new Array(n).fill(0);
+  const rounds = [];
+  for (let s = 0; s < seats; s++) {
+    let maxQ = -1, maxI = 0;
+    const quotients = [];
+    for (let i = 0; i < n; i++) {
+      const q = votes[i] / (2 * alloc[i] + 1);
+      quotients.push(q);
+      if (q > maxQ) { maxQ = q; maxI = i; }
+    }
+    alloc[maxI]++;
+    rounds.push({ winner: maxI, quotients: [...quotients], allocAfter: [...alloc] });
+  }
+  return { alloc, rounds };
+}
+
+function hareQuota(votes, seats) {
+  const total = votes.reduce((a, b) => a + b, 0);
+  const quota = total / seats;
+  const alloc = votes.map(v => Math.floor(v / quota));
+  let remaining = seats - alloc.reduce((a, b) => a + b, 0);
+  const remainders = votes.map((v, i) => ({ i, r: (v / quota) - alloc[i] }));
+  remainders.sort((a, b) => b.r - a.r);
+  for (let j = 0; j < remaining; j++) alloc[remainders[j].i]++;
+  return { alloc, rounds: [] };
+}
+
+function allocateSeats(votes, seats, method) {
+  if (method === "sainte-lague") return sainteLague(votes, seats);
+  if (method === "hare") return hareQuota(votes, seats);
+  return dhondt(votes, seats);
+}
+
+// ================================================================
+// SWING MODEL (uniform national swing)
+// ================================================================
+function applySwing(constVotes, nationalShares) {
+  // Compute national baseline
+  const deltas = {};
+  PARTIES.forEach(p => {
+    deltas[p.key] = nationalShares[p.key] - BASELINE[p.key];
+  });
+  // Apply uniform swing, clamp to [0.1, 95]
+  const adjusted = {};
+  PARTIES.forEach(p => {
+    adjusted[p.key] = Math.max(0.1, constVotes[p.key] + deltas[p.key]);
+  });
+  // Normalize to 100
+  const total = PARTIES.reduce((s, p) => s + adjusted[p.key], 0);
+  PARTIES.forEach(p => adjusted[p.key] = (adjusted[p.key] / total) * 100);
+  return adjusted;
+}
+
+// ================================================================
+// CALCULATE
+// ================================================================
+function calculate() {
+  const method = document.getElementById("allocMethod").value;
+
+  // Normalize national shares
+  const rawTotal = PARTIES.reduce((s, p) => s + voteShares[p.key], 0);
+  const norm = {};
+  PARTIES.forEach(p => norm[p.key] = (voteShares[p.key] / rawTotal) * 100);
+
+  // Per-constituency allocation
+  constResults = CONSTITUENCIES.map(c => {
+    const local = applySwing(c.votes, norm);
+    const votesArr = PARTIES.map(p => local[p.key]);
+    const { alloc, rounds } = allocateSeats(votesArr, SEATS_PER_CONST, method);
+    return {
+      name: c.name,
+      localShares: local,
+      seats: alloc,
+      rounds,
+    };
+  });
+
+  // Aggregate national seats
+  const natSeats = new Array(PARTIES.length).fill(0);
+  constResults.forEach(c => c.seats.forEach((s, i) => natSeats[i] += s));
+  const totalSeats = natSeats.reduce((a, b) => a + b, 0);
+
+  results = PARTIES.map((p, i) => ({
+    ...p,
+    votePct: norm[p.key],
+    seats: natSeats[i],
+    seatPct: (natSeats[i] / totalSeats) * 100,
+  }));
+
+  renderAll();
+}
+
+// ================================================================
+// RENDER EVERYTHING
+// ================================================================
+function renderAll() {
+  renderHemicycle();
+  renderTable();
+  renderCharts();
+  renderDisproportionality();
+  renderMetrics();
+  renderConstSelect();
+  renderConstituency();
+  renderDHondt();
+  renderCoalition();
+}
+
+// ================================================================
+// VOTE INPUTS
+// ================================================================
+function buildVoteInputs() {
+  const el = document.getElementById("voteInputs");
+  el.innerHTML = PARTIES.map((p, i) => {
+    const val = voteShares[p.key];
+    const delta = val - BASELINE[p.key];
+    const dCls = delta > 0.05 ? "delta-pos" : delta < -0.05 ? "delta-neg" : "delta-zero";
+    const dStr = delta > 0.05 ? `+${delta.toFixed(1)}` : delta < -0.05 ? delta.toFixed(1) : "—";
+    return `<div class="vote-input-row">
+      <div class="vote-input-label">
+        <div class="party-swatch" style="background:${p.color};"></div>
+        <div class="party-name">${p.name}</div>
+        <div class="delta ${dCls}" id="delta-${i}">${dStr}</div>
+      </div>
+      <div class="vote-input-controls">
+        <input type="range" min="0" max="60" step="0.1" value="${val}"
+          oninput="onSlider(${i}, this.value)" id="slider-${i}">
+        <input type="text" class="pct-input" value="${val.toFixed(1)}" id="pctinput-${i}"
+          onchange="onPctInput(${i}, this.value)">
+      </div>
+    </div>`;
+  }).join("");
+  updateTotal();
+}
+
+function onSlider(i, val) {
+  const v = parseFloat(val);
+  voteShares[PARTIES[i].key] = v;
+  document.getElementById("pctinput-" + i).value = v.toFixed(1);
+  updateDelta(i);
+  updateTotal();
+}
+
+function onPctInput(i, val) {
+  let v = parseFloat(val);
+  if (isNaN(v) || v < 0) v = 0;
+  if (v > 60) v = 60;
+  voteShares[PARTIES[i].key] = v;
+  document.getElementById("slider-" + i).value = v;
+  document.getElementById("pctinput-" + i).value = v.toFixed(1);
+  updateDelta(i);
+  updateTotal();
+}
+
+function updateDelta(i) {
+  const p = PARTIES[i];
+  const delta = voteShares[p.key] - BASELINE[p.key];
+  const el = document.getElementById("delta-" + i);
+  el.className = "delta " + (delta > 0.05 ? "delta-pos" : delta < -0.05 ? "delta-neg" : "delta-zero");
+  el.textContent = delta > 0.05 ? `+${delta.toFixed(1)}` : delta < -0.05 ? delta.toFixed(1) : "—";
+}
+
+function updateTotal() {
+  const total = PARTIES.reduce((s, p) => s + voteShares[p.key], 0);
+  const el = document.getElementById("totalPct");
+  el.textContent = total.toFixed(1) + "%";
+  el.className = "total-val " + (Math.abs(total - 100) < 0.5 ? "total-ok" : "total-warn");
+}
+
+function resetToBaseline() {
+  voteShares = { ...BASELINE };
+  buildVoteInputs();
+  document.querySelectorAll(".preset-btn").forEach(b => b.classList.remove("active"));
+  calculate();
+}
+
+// ================================================================
+// PRESETS
+// ================================================================
+function buildPresets() {
+  const tabs = document.getElementById("presetTabs");
+  tabs.innerHTML = PRESET_CATEGORIES.map((c, i) =>
+    `<button class="presets-tab ${i === activePresetTab ? 'active' : ''}" onclick="switchPresetTab(${i})">${c.label}</button>`
+  ).join("");
+  renderPresetList();
+}
+
+function switchPresetTab(i) {
+  activePresetTab = i;
+  document.querySelectorAll(".presets-tab").forEach((t, idx) => t.classList.toggle("active", idx === i));
+  renderPresetList();
+}
+
+function renderPresetList() {
+  const cat = PRESET_CATEGORIES[activePresetTab];
+  document.getElementById("presetList").innerHTML = cat.presets.map((p, i) =>
+    `<button class="preset-btn" onclick="applyPreset(${activePresetTab}, ${i}, this)">${p.name}</button>`
+  ).join("");
+}
+
+function applyPreset(catIdx, presetIdx, btnEl) {
+  const preset = PRESET_CATEGORIES[catIdx].presets[presetIdx];
+  voteShares = { ...preset.shares };
+  buildVoteInputs();
+  document.querySelectorAll(".preset-btn").forEach(b => b.classList.remove("active"));
+  if (btnEl) btnEl.classList.add("active");
+  calculate();
+}
+
+// ================================================================
+// HEMICYCLE (SVG)
+// ================================================================
+function renderHemicycle() {
+  if (!results) return;
+  const svg = document.getElementById("hemicycleSvg");
+  const legend = document.getElementById("hemicycleLegend");
+
+  // Build seat array ordered left-to-right by ideology
+  const ordered = [...results].sort((a, b) => a.ideology - b.ideology);
+  const seats = [];
+  ordered.forEach(p => { for (let i = 0; i < p.seats; i++) seats.push(p); });
+  const totalSeats = seats.length;
+
+  // Layout: semicircle rows
+  const cx = 300, cy = 300;
+  const rows = 6;
+  const rMin = 100, rMax = 280;
+  const seatsPerRow = [];
+  let remaining = totalSeats;
+  for (let row = 0; row < rows; row++) {
+    const r = rMin + (rMax - rMin) * (row / (rows - 1));
+    const circumHalf = Math.PI * r;
+    const raw = Math.round(circumHalf / 22);
+    seatsPerRow.push(Math.min(raw, remaining));
+    remaining -= seatsPerRow[row];
+    if (remaining <= 0) { remaining = 0; break; }
+  }
+  // Distribute any remaining seats
+  while (remaining > 0) {
+    for (let row = rows - 1; row >= 0 && remaining > 0; row--) {
+      seatsPerRow[row]++;
+      remaining--;
+    }
+  }
+
+  let seatIdx = 0;
+  let paths = '';
+
+  for (let row = 0; row < seatsPerRow.length; row++) {
+    const n = seatsPerRow[row];
+    if (n <= 0) continue;
+    const r = rMin + (rMax - rMin) * (row / (rows - 1));
+    const dotR = Math.min(9, (Math.PI * r) / (n * 2.5));
+
+    for (let i = 0; i < n && seatIdx < totalSeats; i++) {
+      const angle = Math.PI - (Math.PI * (i + 0.5) / n);
+      const x = cx + r * Math.cos(angle);
+      const y = cy - r * Math.sin(angle);
+      const p = seats[seatIdx];
+      const textColor = (p.key === "libdem" || p.key === "green") ? "#111" : "#fff";
+      paths += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${dotR.toFixed(1)}" fill="${p.color}" stroke="${p.color}" stroke-width="0.5"/>`;
+      seatIdx++;
+    }
+  }
+
+  // Majority line
+  paths += `<line x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy - rMax - 15}" stroke="var(--text-faint)" stroke-width="1" stroke-dasharray="4,3"/>`;
+  paths += `<text x="${cx}" y="${cy - rMax - 20}" text-anchor="middle" fill="var(--text-dim)" font-size="10">majority: ${MAJORITY}</text>`;
+
+  svg.innerHTML = paths;
+
+  // Legend
+  legend.innerHTML = results.filter(r => r.seats > 0).sort((a,b) => b.seats - a.seats).map(r =>
+    `<div class="hemicycle-legend-item"><div class="swatch" style="background:${r.color}"></div>${r.abbr} ${r.seats} (${r.seatPct.toFixed(1)}%)</div>`
+  ).join("");
+}
+
+// ================================================================
+// RESULTS TABLE
+// ================================================================
+function renderTable() {
+  if (!results) return;
+  const totalSeats = results.reduce((s, r) => s + r.seats, 0);
+  const mob = isMobile();
+  let html = `<thead><tr><th>Party</th><th class="r">${mob ? 'V%' : 'Vote %'}</th><th class="r">Seats</th><th class="r">${mob ? 'S%' : 'Seat %'}</th><th class="r">+/−</th></tr></thead><tbody>`;
+  results.forEach(r => {
+    const diff = r.seatPct - r.votePct;
+    const dc = diff > 0.5 ? "color:var(--accent)" : diff < -0.5 ? "color:#f85149" : "color:var(--text-dim)";
+    const label = mob ? r.abbr : r.name;
+    html += `<tr>
+      <td><span style="display:inline-block;width:${mob?8:10}px;height:${mob?8:10}px;border-radius:3px;background:${r.color};margin-right:${mob?4:6}px;vertical-align:middle;"></span>${label}</td>
+      <td class="r">${r.votePct.toFixed(1)}</td>
+      <td class="r" style="font-weight:700;">${r.seats}</td>
+      <td class="r">${r.seatPct.toFixed(1)}</td>
+      <td class="r" style="${dc}">${diff > 0 ? '+' : ''}${diff.toFixed(1)}</td>
+    </tr>`;
+  });
+  html += `<tr class="row-total"><td>Total</td><td class="r">100.0</td><td class="r">${totalSeats}</td><td class="r">100.0</td><td class="r"></td></tr>`;
+  html += '</tbody>';
+  document.getElementById("resultsTable").innerHTML = html;
+}
+
+// ================================================================
+// CHARTS
+// ================================================================
+let _barChart = null, _doughnutChart = null;
+
+function renderCharts() {
+  if (!results) return;
+  const filtered = results.filter(r => r.votePct > 1 || r.seats > 0);
+  const labels = filtered.map(r => r.abbr);
+  const colors = filtered.map(r => r.color);
+  const voteData = filtered.map(r => r.votePct);
+  const seatData = filtered.map(r => r.seatPct);
+
+  const fontColor = "#8b949e";
+  const gridColor = "rgba(48,54,61,0.6)";
+
+  if (_barChart) _barChart.destroy();
+  _barChart = new Chart(document.getElementById("barChart"), {
+    type: "bar",
+    data: {
+      labels,
+      datasets: [
+        { label: "Vote %", data: voteData, backgroundColor: colors.map(c => c + "55"), borderColor: colors, borderWidth: 1 },
+        { label: "Seat %", data: seatData, backgroundColor: colors, borderColor: colors, borderWidth: 1 },
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: true,
+      plugins: { legend: { labels: { color: fontColor, font: { size: 11 } } } },
+      scales: {
+        x: { ticks: { color: fontColor }, grid: { color: gridColor } },
+        y: { ticks: { color: fontColor }, grid: { color: gridColor }, beginAtZero: true },
+      }
+    }
+  });
+
+  if (_doughnutChart) _doughnutChart.destroy();
+  const seated = results.filter(r => r.seats > 0);
+  _doughnutChart = new Chart(document.getElementById("doughnutChart"), {
+    type: "doughnut",
+    data: {
+      labels: seated.map(r => r.abbr),
+      datasets: [{ data: seated.map(r => r.seats), backgroundColor: seated.map(r => r.color), borderWidth: 0 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: true,
+      cutout: "55%",
+      plugins: {
+        legend: { position: isMobile() ? "bottom" : "right", labels: { color: fontColor, font: { size: isMobile() ? 10 : 11 }, padding: isMobile() ? 6 : 10 } },
+      }
+    }
+  });
+}
+
+// ================================================================
+// DISPROPORTIONALITY
+// ================================================================
+function renderDisproportionality() {
+  if (!results) return;
+  const maxDiff = Math.max(8, ...results.map(r => Math.abs(r.seatPct - r.votePct)));
+  document.getElementById("dispropBars").innerHTML = results.map(r => {
+    const diff = r.seatPct - r.votePct;
+    const pct = Math.abs(diff) / maxDiff * 50;
+    const left = diff >= 0 ? 50 : 50 - pct;
+    const cls = diff >= 0 ? "over" : "under";
+    const vc = diff > 0.5 ? "color:var(--accent)" : diff < -0.5 ? "color:#f85149" : "color:var(--text-dim)";
+    return `<div class="disprop-row">
+      <div class="disprop-label"><div class="swatch" style="background:${r.color}"></div>${r.abbr}</div>
+      <div class="disprop-track"><div class="disprop-mid"></div><div class="disprop-fill ${cls}" style="left:${left}%;width:${pct}%;"></div></div>
+      <div class="disprop-val" style="${vc}">${diff > 0 ? '+' : ''}${diff.toFixed(1)}pp</div>
+    </div>`;
+  }).join("");
+}
+
+// ================================================================
+// METRICS
+// ================================================================
+function gallagher(res) {
+  return Math.sqrt(res.reduce((s, r) => s + Math.pow(r.votePct - r.seatPct, 2), 0) / 2);
+}
+
+function enp(values) {
+  const sum = values.reduce((s, v) => s + (v/100) * (v/100), 0);
+  return sum > 0 ? 1/sum : 0;
+}
+
+function renderMetrics() {
+  if (!results) return;
+  const gi = gallagher(results);
+  const enpV = enp(results.map(r => r.votePct));
+  const enpS = enp(results.map(r => r.seatPct));
+  const largest = Math.max(...results.map(r => r.seats));
+  const giColor = gi < 4 ? "#3fb950" : gi < 8 ? "#d29922" : "#f85149";
+  const giLabel = gi < 4 ? "Highly proportional" : gi < 8 ? "Moderate distortion" : "Significant distortion";
+  const fragReduction = (enpV - enpS).toFixed(2);
+
+  document.getElementById("metricsRow").innerHTML = `
+    <div class="metric"><div class="m-label">Gallagher Index</div><div class="m-value" style="color:${giColor}">${gi.toFixed(1)}</div><div class="m-desc">${giLabel}</div></div>
+    <div class="metric"><div class="m-label">ENP (Votes)</div><div class="m-value">${enpV.toFixed(2)}</div><div class="m-desc">Effective parties by vote</div></div>
+    <div class="metric"><div class="m-label">ENP (Seats)</div><div class="m-value">${enpS.toFixed(2)}</div><div class="m-desc">Fragmentation reduction: ${fragReduction}</div></div>
+    <div class="metric"><div class="m-label">Largest Party</div><div class="m-value">${largest}</div><div class="m-desc">${largest >= MAJORITY ? 'Has majority' : `${MAJORITY - largest} short of majority`}</div></div>
+    <div class="metric"><div class="m-label">Majority Line</div><div class="m-value">${MAJORITY}</div><div class="m-desc">of ${TOTAL_SEATS} seats</div></div>
+  `;
+}
+
+// ================================================================
+// CONSTITUENCY BREAKDOWN
+// ================================================================
+function renderConstSelect() {
+  const sel = document.getElementById("constSelect");
+  const current = sel.value;
+  sel.innerHTML = `<option value="all">All Constituencies (overview)</option>` +
+    constResults.map((c, i) => `<option value="${i}">${c.name}</option>`).join("");
+  sel.value = current;
+}
+
+function renderConstituency() {
+  if (!constResults.length) return;
+  const sel = document.getElementById("constSelect").value;
+  const el = document.getElementById("constContent");
+
+  if (sel === "all") {
+    if (isMobile()) {
+      // Card layout for mobile
+      let html = '<div class="const-card-grid">';
+      constResults.forEach(c => {
+        html += `<div class="const-card"><div class="const-card-name">${c.name}</div><div class="const-card-seats">`;
+        c.seats.forEach((s, i) => {
+          for (let j = 0; j < s; j++) html += `<span class="const-card-seat" style="background:${PARTIES[i].color}">${PARTIES[i].abbr}</span>`;
+        });
+        html += '</div></div>';
+      });
+      // National totals
+      html += '<div class="const-card" style="border-color:var(--accent);"><div class="const-card-name" style="color:var(--accent);">National Total</div><div class="const-card-seats">';
+      PARTIES.forEach((p, i) => {
+        const total = constResults.reduce((s, c) => s + c.seats[i], 0);
+        if (total > 0) html += `<span class="const-card-seat" style="background:${p.color}">${p.abbr} ${total}</span>`;
+      });
+      html += '</div></div></div>';
+      el.innerHTML = html;
+      return;
+    }
+    // Desktop: table layout
+    let html = '<div class="table-wrap"><table class="rtable"><thead><tr><th>Constituency</th>';
+    PARTIES.forEach(p => { html += `<th class="r" style="color:${p.color}">${p.abbr}</th>`; });
+    html += '</tr></thead><tbody>';
+    constResults.forEach(c => {
+      html += `<tr><td style="font-size:0.78rem;">${c.name}</td>`;
+      c.seats.forEach((s, i) => {
+        html += `<td class="r" style="font-weight:${s > 0 ? '700' : '400'};${s > 0 ? 'color:' + PARTIES[i].color : ''}">${s}</td>`;
+      });
+      html += '</tr>';
+    });
+    // Totals
+    html += '<tr class="row-total"><td>National Total</td>';
+    PARTIES.forEach((p, i) => {
+      const total = constResults.reduce((s, c) => s + c.seats[i], 0);
+      html += `<td class="r">${total}</td>`;
+    });
+    html += '</tr></tbody></table></div>';
+    el.innerHTML = html;
+    return;
+  }
+
+  const idx = parseInt(sel);
+  const c = constResults[idx];
+
+  // Seat badges
+  let badges = '';
+  c.seats.forEach((s, i) => {
+    for (let j = 0; j < s; j++) badges += `<span class="const-seat-badge" style="background:${PARTIES[i].color}">${PARTIES[i].abbr}</span>`;
+  });
+
+  // Local results table
+  const mob = isMobile();
+  let table = '<table class="rtable"><thead><tr><th>Party</th><th class="r">Local %</th><th class="r">Seats</th></tr></thead><tbody>';
+  PARTIES.forEach((p, i) => {
+    const label = mob ? p.abbr : p.name;
+    table += `<tr><td><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${p.color};margin-right:5px;"></span>${label}</td>
+      <td class="r">${c.localShares[p.key].toFixed(1)}%</td>
+      <td class="r" style="font-weight:700;">${c.seats[i]}</td></tr>`;
+  });
+  table += '</tbody></table>';
+
+  el.innerHTML = `<div class="const-seats">${badges}</div>${table}`;
+
+  // Also update D'Hondt explainer
+  renderDHondt(idx);
+}
+
+// ================================================================
+// D'HONDT EXPLAINER
+// ================================================================
+function renderDHondt(constIdx) {
+  const el = document.getElementById("dhondtContent");
+  const sel = document.getElementById("constSelect").value;
+  if (sel === "all" && constIdx === undefined) {
+    el.innerHTML = '<p style="color:var(--text-dim);font-size:0.85rem;">Select a specific constituency above to see the D\'Hondt allocation rounds.</p>';
+    return;
+  }
+  const ci = constIdx !== undefined ? constIdx : parseInt(sel);
+  if (isNaN(ci) || !constResults[ci]) return;
+
+  const c = constResults[ci];
+  if (!c.rounds || !c.rounds.length) {
+    el.innerHTML = '<p style="color:var(--text-dim);font-size:0.85rem;">Step-by-step data only available for D\'Hondt method.</p>';
+    return;
+  }
+
+  let html = `<p style="color:var(--text-dim);font-size:0.82rem;margin-bottom:0.65rem;overflow-wrap:break-word;">Constituency: <strong style="color:var(--text)">${c.name}</strong> — ${SEATS_PER_CONST} seats</p>`;
+
+  if (isMobile()) {
+    // Card layout for mobile
+    html += '<div class="dhondt-rounds">';
+    c.rounds.forEach((round, ri) => {
+      html += `<div class="dhondt-round-card">
+        <div class="dhondt-round-header">
+          <span>Round ${ri + 1}</span>
+          <span style="color:${PARTIES[round.winner].color};">&#x2192; ${PARTIES[round.winner].abbr}</span>
+        </div>
+        <div class="dhondt-round-quotients">`;
+      round.quotients.forEach((q, qi) => {
+        if (q > 0.5) {
+          const isW = qi === round.winner;
+          html += `<span class="dhondt-q${isW ? ' winner' : ''}"><span style="color:${PARTIES[qi].color}">${PARTIES[qi].abbr}</span> ${q.toFixed(1)}</span>`;
+        }
+      });
+      html += `</div></div>`;
+    });
+    html += '</div>';
+  } else {
+    // Desktop: table layout
+    html += '<table class="dhondt-table"><thead><tr><th>Round</th><th>Winner</th>';
+    PARTIES.forEach(p => { html += `<th style="color:${p.color}">${p.abbr}</th>`; });
+    html += '<th>Seats after</th></tr></thead><tbody>';
+
+    c.rounds.forEach((round, ri) => {
+      html += `<tr><td>${ri + 1}</td><td><span style="color:${PARTIES[round.winner].color};font-weight:600;">${PARTIES[round.winner].abbr}</span></td>`;
+      round.quotients.forEach((q, qi) => {
+        const isWinner = qi === round.winner;
+        html += `<td class="${isWinner ? 'winner' : ''}">${q.toFixed(1)}</td>`;
+      });
+      html += `<td>${round.allocAfter.filter(a => a > 0).map((a, i) => a > 0 ? PARTIES.filter((_,j) => round.allocAfter[j] > 0).length > 0 ? '' : '' : '').join('')}`;
+      html += round.allocAfter.map((a, i) => a > 0 ? `<span style="color:${PARTIES[i].color}">${PARTIES[i].abbr}:${a}</span>` : '').filter(Boolean).join(' ');
+      html += `</td></tr>`;
+    });
+
+    html += '</tbody></table>';
+  }
+  el.innerHTML = html;
+}
+
+// ================================================================
+// COALITION BUILDER
+// ================================================================
+function renderCoalition() {
+  if (!results) return;
+  const chips = document.getElementById("coalitionChips");
+  const seated = results.filter(r => r.seats > 0);
+  chips.innerHTML = seated.map(r => {
+    const sel = coalitionSet.has(r.key);
+    return `<button class="coalition-chip ${sel ? 'sel' : ''}" style="${sel ? 'border-color:' + r.color : ''}" onclick="toggleCoalitionParty('${r.key}')">
+      <span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${r.color};margin-right:4px;"></span>${r.abbr} (${r.seats})
+    </button>`;
+  }).join("");
+
+  // Bar
+  const bar = document.getElementById("coalitionBar");
+  bar.innerHTML = results.map(r => {
+    const inCoal = coalitionSet.has(r.key);
+    const opacity = inCoal ? 1 : 0.2;
+    return r.seats > 0 ? `<div style="width:${r.seatPct}%;background:${r.color};opacity:${opacity};"></div>` : '';
+  }).join("");
+
+  // Result text
+  const coalSeats = results.filter(r => coalitionSet.has(r.key)).reduce((s, r) => s + r.seats, 0);
+  const totalSeats = results.reduce((s, r) => s + r.seats, 0);
+  const resEl = document.getElementById("coalitionResult");
+  document.getElementById("majThreshold").textContent = MAJORITY;
+
+  if (coalitionSet.size === 0) {
+    resEl.className = "coalition-result none";
+    resEl.textContent = "Select parties above";
+  } else if (coalSeats >= MAJORITY) {
+    resEl.className = "coalition-result maj";
+    resEl.innerHTML = `${coalSeats} / ${totalSeats} seats (${(coalSeats/totalSeats*100).toFixed(1)}%) — <strong>MAJORITY</strong> (+${coalSeats - MAJORITY})`;
+  } else {
+    resEl.className = "coalition-result min";
+    resEl.innerHTML = `${coalSeats} / ${totalSeats} seats (${(coalSeats/totalSeats*100).toFixed(1)}%) — ${MAJORITY - coalSeats} seats short`;
+  }
+}
+
+function toggleCoalitionParty(key) {
+  if (coalitionSet.has(key)) coalitionSet.delete(key);
+  else coalitionSet.add(key);
+  renderCoalition();
+}
+
+// ================================================================
+// METHODOLOGY
+// ================================================================
+function buildMethodology() {
+  const sections = [
+    { title: "The Reformed Senedd", body: `The Senedd and Elections (Wales) Act 2024 reformed the Senedd Cymru (Welsh Parliament) from 60 to <strong>96 members</strong>. The new system uses <strong>closed-list proportional representation</strong> with the <strong>D'Hondt method</strong> across <strong>16 constituencies</strong>, each returning <strong>6 members</strong>. The 16 constituencies are formed by pairing the 32 UK Westminster constituencies in Wales.` },
+    { title: "D'Hondt Method", body: `D'Hondt is a highest-averages seat allocation method. Each party's vote total is divided successively by 1, 2, 3, etc. In each round, the seat goes to the party with the highest quotient. This slightly favours larger parties compared to alternatives like Sainte-Laguë, and creates a natural de facto threshold even without a formal one.` },
+    { title: "Sainte-Laguë Method", body: `An alternative highest-averages method that divides by successive <strong>odd numbers</strong> (1, 3, 5, 7…). More proportional than D'Hondt, especially for medium-sized parties. Used in Scandinavia, New Zealand, and Germany.` },
+    { title: "Swing Model", body: `This simulator applies <strong>uniform national swing</strong>. When you change a party's national vote share, the same absolute change is applied to each constituency's baseline, then results are re-normalized to 100%. This is a simplification — in practice, swings vary regionally — but it provides a useful first approximation.` },
+    { title: "Baseline Data", body: `Constituency baselines are estimated from <strong>2021 Senedd election</strong> results, adjusted to the new paired-constituency boundaries. These are approximations based on the overlap between old Senedd regions/constituencies and the new paired Westminster boundaries.` },
+    { title: "Gallagher Index", body: `Measures overall electoral disproportionality: <strong>GI = √(½ Σ(vᵢ − sᵢ)²)</strong>. Values under 4 are highly proportional (typical of Scandinavian systems); 4–8 is moderate; above 8 suggests significant distortion (typical of FPTP systems like the UK House of Commons).` },
+    { title: "Effective Number of Parties", body: `The <strong>Laakso-Taagepera index</strong>: <strong>N = 1 / Σ(pᵢ²)</strong>. Comparing the vote-based ENP with the seat-based ENP reveals how much the electoral system reduces political fragmentation. A large gap indicates the system is mechanically excluding or under-representing smaller parties.` },
+    { title: "Limitations", body: `This is an educational tool, not a prediction. Key limitations: (1) uniform swing ignores regional variation; (2) baseline estimates involve boundary-matching approximations; (3) voter behaviour changes under different electoral systems (Duverger effects); (4) closed-list dynamics and candidate-level effects are not modelled.` },
+  ];
+
+  document.getElementById("methodContent").innerHTML = sections.map((s, i) => `
+    <div class="method-section">
+      <div class="method-toggle" onclick="toggleMethodSection(${i})">
+        <span class="arrow" id="marrow-${i}">▸</span> ${s.title}
+      </div>
+      <div class="method-body" id="mbody-${i}">${s.body}</div>
+    </div>
+  `).join("");
+}
+
+function toggleMethodSection(i) {
+  document.getElementById("marrow-" + i).classList.toggle("open");
+  document.getElementById("mbody-" + i).classList.toggle("open");
+}
+
+// ================================================================
+// EXPORT
+// ================================================================
+function exportCSV() {
+  if (!results) return;
+  let csv = "Party,Vote %,Seats,Seat %,Difference (pp)\n";
+  results.forEach(r => {
+    csv += `"${r.name}",${r.votePct.toFixed(1)},${r.seats},${r.seatPct.toFixed(1)},${(r.seatPct - r.votePct).toFixed(1)}\n`;
+  });
+  csv += `\nMethod,${document.getElementById('allocMethod').value}\n`;
+  csv += `Gallagher Index,${gallagher(results).toFixed(2)}\n`;
+  csv += `Total Seats,${results.reduce((s,r) => s + r.seats, 0)}\n`;
+  csv += `\nConstituency,${PARTIES.map(p => p.abbr).join(',')}\n`;
+  constResults.forEach(c => {
+    csv += `"${c.name}",${c.seats.join(',')}\n`;
+  });
+
+  const blob = new Blob([csv], { type: "text/csv" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "senedd_simulation.csv";
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ================================================================
+// MOBILE HELPERS
+// ================================================================
+function isMobile() { return window.innerWidth <= 600; }
+
+function openSheet(which) {
+  document.getElementById("sheet" + capitalize(which)).classList.add("open");
+  document.body.classList.add("sheet-open");
+  if (which === "votes") buildSheetVotes();
+  if (which === "features") buildSheetFeatures();
+}
+
+function closeSheet(which) {
+  document.getElementById("sheet" + capitalize(which)).classList.remove("open");
+  document.body.classList.remove("sheet-open");
+  // sync any changes back
+  if (which === "votes") calculate();
+}
+
+function capitalize(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+
+function buildSheetVotes() {
+  const el = document.getElementById("sheetVotesBody");
+  let html = '';
+
+  // Vote sliders
+  PARTIES.forEach((p, i) => {
+    const val = voteShares[p.key];
+    const delta = val - BASELINE[p.key];
+    const dCls = delta > 0.05 ? "delta-pos" : delta < -0.05 ? "delta-neg" : "delta-zero";
+    const dStr = delta > 0.05 ? `+${delta.toFixed(1)}` : delta < -0.05 ? delta.toFixed(1) : "\u2014";
+    html += `<div class="vote-input-row">
+      <div class="vote-input-label">
+        <div class="party-swatch" style="background:${p.color};"></div>
+        <div class="party-name">${p.name}</div>
+        <div class="delta ${dCls}">${dStr}</div>
+      </div>
+      <div class="vote-input-controls">
+        <input type="range" min="0" max="60" step="0.1" value="${val}"
+          oninput="onMobileSlider(${i}, this.value)" id="m-slider-${i}">
+        <input type="text" class="pct-input" value="${val.toFixed(1)}" id="m-pctinput-${i}"
+          onchange="onMobilePctInput(${i}, this.value)">
+      </div>
+    </div>`;
+  });
+
+  // Total
+  const total = PARTIES.reduce((s, p) => s + voteShares[p.key], 0);
+  const tCls = Math.abs(total - 100) < 0.5 ? "total-ok" : "total-warn";
+  html += `<div class="total-row"><span>Total</span><span class="total-val ${tCls}" id="m-totalPct">${total.toFixed(1)}%</span></div>`;
+
+  // Method
+  html += `<div style="margin-top:0.85rem;">
+    <span class="small-label">Allocation Method</span>
+    <select class="method-select" id="m-allocMethod" onchange="document.getElementById('allocMethod').value=this.value;" style="min-height:40px;">
+      <option value="dhondt" ${document.getElementById('allocMethod').value==='dhondt'?'selected':''}>D'Hondt (standard)</option>
+      <option value="sainte-lague" ${document.getElementById('allocMethod').value==='sainte-lague'?'selected':''}>Sainte-Lagu\u00EB</option>
+      <option value="hare" ${document.getElementById('allocMethod').value==='hare'?'selected':''}>Hare / Largest Remainder</option>
+    </select>
+  </div>`;
+
+  // Buttons
+  html += `<button class="btn-calculate" style="min-height:48px;margin-top:0.85rem;" onclick="document.getElementById('allocMethod').value=document.getElementById('m-allocMethod').value;calculate();closeSheet('votes');">Calculate &amp; Close</button>`;
+  html += `<button class="btn-reset" style="min-height:44px;" onclick="resetToBaseline();buildSheetVotes();">Reset to Baseline</button>`;
+
+  // Presets
+  html += `<div style="margin-top:1rem;padding-top:0.85rem;border-top:1px solid var(--border);">
+    <span class="small-label">Presets</span>`;
+  PRESET_CATEGORIES.forEach((cat, ci) => {
+    html += `<div style="font-size:0.72rem;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.06em;font-weight:600;margin:0.6rem 0 0.3rem;">${cat.label}</div>`;
+    cat.presets.forEach((p, pi) => {
+      html += `<button class="preset-btn" style="min-height:40px;" onclick="applyPreset(${ci},${pi},null);buildSheetVotes();">${p.name}</button>`;
+    });
+  });
+  html += '</div>';
+
+  el.innerHTML = html;
+}
+
+function onMobileSlider(i, val) {
+  const v = parseFloat(val);
+  voteShares[PARTIES[i].key] = v;
+  document.getElementById("m-pctinput-" + i).value = v.toFixed(1);
+  // Sync desktop slider too
+  const ds = document.getElementById("slider-" + i);
+  const dp = document.getElementById("pctinput-" + i);
+  if (ds) ds.value = v;
+  if (dp) dp.value = v.toFixed(1);
+  updateMobileTotal();
+}
+
+function onMobilePctInput(i, val) {
+  let v = parseFloat(val);
+  if (isNaN(v) || v < 0) v = 0;
+  if (v > 60) v = 60;
+  voteShares[PARTIES[i].key] = v;
+  document.getElementById("m-slider-" + i).value = v;
+  document.getElementById("m-pctinput-" + i).value = v.toFixed(1);
+  const ds = document.getElementById("slider-" + i);
+  const dp = document.getElementById("pctinput-" + i);
+  if (ds) ds.value = v;
+  if (dp) dp.value = v.toFixed(1);
+  updateMobileTotal();
+}
+
+function updateMobileTotal() {
+  const total = PARTIES.reduce((s, p) => s + voteShares[p.key], 0);
+  const el = document.getElementById("m-totalPct");
+  if (el) {
+    el.textContent = total.toFixed(1) + "%";
+    el.className = "total-val " + (Math.abs(total - 100) < 0.5 ? "total-ok" : "total-warn");
+  }
+}
+
+function buildSheetFeatures() {
+  const el = document.getElementById("sheetFeaturesBody");
+  let html = '<div style="display:flex;gap:0.4rem;margin-bottom:0.85rem;">';
+  html += '<button class="toggle-bar-actions" style="flex:1;padding:0.6rem;border-radius:var(--radius-sm);border:1px solid var(--border);background:transparent;color:var(--text-dim);font-size:0.82rem;cursor:pointer;min-height:40px;" onclick="toggleAllFeatures(true);buildSheetFeatures();">All on</button>';
+  html += '<button class="toggle-bar-actions" style="flex:1;padding:0.6rem;border-radius:var(--radius-sm);border:1px solid var(--border);background:transparent;color:var(--text-dim);font-size:0.82rem;cursor:pointer;min-height:40px;" onclick="toggleAllFeatures(false);buildSheetFeatures();">All off</button>';
+  html += '</div>';
+  html += '<div style="display:flex;flex-wrap:wrap;gap:0.4rem;">';
+  FEATURES.forEach(f => {
+    html += `<button class="toggle-chip ${featureState[f.id] ? 'on' : ''}" style="min-height:40px;padding:0.45rem 0.75rem;font-size:0.82rem;" onclick="toggleFeature('${f.id}');buildSheetFeatures();">
+      <span class="indicator"></span>${f.label}
+    </button>`;
+  });
+  html += '</div>';
+  el.innerHTML = html;
+}
+
+// ================================================================
+// REFERENCE PANE
+// ================================================================
+function toggleRefPane() {
+  const overlay = document.getElementById("refPaneOverlay");
+  const btn = document.getElementById("refToggleBtn");
+  const isOpen = overlay.classList.contains("open");
+  if (isOpen) {
+    overlay.classList.remove("open");
+    btn.classList.remove("active");
+    document.body.classList.remove("ref-open");
+  } else {
+    overlay.classList.add("open");
+    btn.classList.add("active");
+    document.body.classList.add("ref-open");
+  }
+}
+
+// Close on Escape
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") {
+    const overlay = document.getElementById("refPaneOverlay");
+    if (overlay.classList.contains("open")) toggleRefPane();
+  }
+});
+
+function toggleRefSection(id) {
+  document.getElementById("refarrow-" + id).classList.toggle("open");
+  document.getElementById("refbody-" + id).classList.toggle("open");
+}
+
+function buildRefPane() {
+  const sections = [
+    {
+      id: "overview",
+      title: "How This Simulator Works",
+      tag: "context", tagLabel: "Context",
+      body: `
+        <p>This simulator models seat allocation for the <strong style="color:var(--text)">reformed Senedd Cymru</strong> (Welsh Parliament) under the Senedd and Elections (Wales) Act 2024. You set national vote shares, and the simulator applies a <strong style="color:var(--text)">uniform national swing</strong> to 16 constituency-level baselines, then runs a proportional allocation method in each constituency.</p>
+        <p>The result is a projection of how those vote shares would translate into 96 seats. Every number, chart, and metric on this page is computed from these inputs &mdash; this section explains exactly how.</p>
+        <div class="ref-callout">
+          <strong>Audit principle:</strong> Every output on this page is deterministically computed from (a) the vote share sliders, (b) the allocation method dropdown, and (c) the constituency baseline data. There are no hidden parameters or random elements.
+        </div>
+        <div class="ref-links">
+          <div class="ref-links-label">Resources</div>
+          <a class="ref-link" href="https://www.legislation.gov.uk/asc/2024/2/contents/enacted" target="_blank"><span class="ref-link-icon">&#x2197;</span> Senedd Cymru (Members and Elections) Act 2024 &mdash; Full text</a>
+          <a class="ref-link" href="https://senedd.wales/how-we-work/senedd-reform/" target="_blank"><span class="ref-link-icon">&#x2197;</span> Senedd.wales &mdash; Senedd Reform overview</a>
+          <a class="ref-link" href="https://jaclarner.github.io/senedd_etholiad_sim" target="_blank"><span class="ref-link-icon">&#x2197;</span> Jac Larner's original Senedd Election Simulator (Cardiff University)</a>
+          <a class="ref-link" href="https://en.wikipedia.org/wiki/Senedd" target="_blank"><span class="ref-link-icon">&#x2197;</span> Wikipedia &mdash; Senedd Cymru</a>
+        </div>
+      `
+    },
+    {
+      id: "structure",
+      title: "96 Seats: 16 Constituencies &times; 6 Seats",
+      tag: "context", tagLabel: "Context",
+      body: `
+        <p>The reformed Senedd has <strong style="color:var(--text)">96 members</strong> elected from <strong style="color:var(--text)">16 multi-member constituencies</strong>, each returning <strong style="color:var(--text)">6 members</strong> via closed-list proportional representation.</p>
+        <p>The 16 constituencies are formed by pairing adjacent UK Westminster parliamentary constituencies in Wales (32 Westminster seats &divide; 2 = 16 Senedd constituencies). Voters cast a single vote for a party list; they cannot choose individual candidates.</p>
+        <div class="ref-callout">
+          <strong>Majority threshold:</strong> With 96 seats, a party or coalition needs <strong>49 seats</strong> (&#8968;96/2&#8969; + 1) to command a majority. This is used throughout the simulator in the hemicycle, coalition builder, and metrics cards.
+        </div>
+        <p>The district magnitude of 6 (seats per constituency) is an important parameter. Higher magnitudes produce more proportional outcomes. A magnitude of 6 creates a de facto threshold of roughly 14.3% under D'Hondt (100% &divide; 7), meaning parties polling below ~14% in a constituency are unlikely to win a seat there.</p>
+        <div class="ref-links">
+          <div class="ref-links-label">Resources</div>
+          <a class="ref-link" href="https://en.wikipedia.org/wiki/District_magnitude" target="_blank"><span class="ref-link-icon">&#x2197;</span> Wikipedia &mdash; District magnitude</a>
+          <a class="ref-link" href="https://en.wikipedia.org/wiki/Electoral_threshold#Effective_threshold" target="_blank"><span class="ref-link-icon">&#x2197;</span> Wikipedia &mdash; Effective electoral threshold</a>
+          <a class="ref-link" href="https://en.wikipedia.org/wiki/Closed_list" target="_blank"><span class="ref-link-icon">&#x2197;</span> Wikipedia &mdash; Closed-list proportional representation</a>
+        </div>
+      `
+    },
+    {
+      id: "dhondt",
+      title: "D'Hondt Allocation Method",
+      tag: "math", tagLabel: "Math",
+      body: `
+        <p>D'Hondt (also called the Jefferson method) is a <strong style="color:var(--text)">highest-averages</strong> seat allocation method invented by Belgian mathematician Victor D'Hondt in 1878. It is the standard method specified for the new Senedd.</p>
+        <p>The algorithm works round by round. In each round, every party's vote total is divided by one more than the number of seats it currently holds. The seat goes to the party with the highest quotient:</p>
+        <div class="ref-formula">
+          quotient<sub>i</sub> = V<sub>i</sub> / (s<sub>i</sub> + 1)
+
+          where:
+            V<sub>i</sub> = total votes for party i
+            s<sub>i</sub> = seats already allocated to party i
+        </div>
+        <p>This process repeats until all seats in the constituency are filled (6 rounds per constituency in this model). Because the divisor sequence is 1, 2, 3, 4, 5, 6&hellip; D'Hondt <strong style="color:var(--text)">slightly favours larger parties</strong> compared to Sainte-Lagu&euml;, making it harder for small parties to win their first seat.</p>
+        <div class="ref-callout">
+          <strong>In this simulator:</strong> The &ldquo;D'Hondt Step-by-Step&rdquo; card shows the exact quotient table for any selected constituency, with the winning quotient highlighted each round. You can verify any seat allocation by following the table.
+        </div>
+        <p>D'Hondt is used for elections in: Wales (Senedd), Scotland (Additional Member System), Spain, Belgium, Netherlands, Finland, Israel, and many others.</p>
+        <div class="ref-links">
+          <div class="ref-links-label">Resources</div>
+          <a class="ref-link" href="https://en.wikipedia.org/wiki/D%27Hondt_method" target="_blank"><span class="ref-link-icon">&#x2197;</span> Wikipedia &mdash; D'Hondt method</a>
+          <a class="ref-link" href="https://plus.maths.org/content/apportionment-ii" target="_blank"><span class="ref-link-icon">&#x2197;</span> Plus Magazine &mdash; The mathematics of apportionment</a>
+          <a class="ref-link" href="https://en.wikipedia.org/wiki/Highest_averages_method" target="_blank"><span class="ref-link-icon">&#x2197;</span> Wikipedia &mdash; Highest averages methods (family)</a>
+        </div>
+      `
+    },
+    {
+      id: "saintelague",
+      title: "Sainte-Lagu&euml; Allocation Method",
+      tag: "math", tagLabel: "Math",
+      body: `
+        <p>Sainte-Lagu&euml; (also called the Webster method) is another highest-averages method. The difference from D'Hondt is the divisor sequence &mdash; it uses <strong style="color:var(--text)">odd numbers</strong> (1, 3, 5, 7, 9&hellip;) instead of natural numbers:</p>
+        <div class="ref-formula">
+          quotient<sub>i</sub> = V<sub>i</sub> / (2s<sub>i</sub> + 1)
+
+          where:
+            V<sub>i</sub> = total votes for party i
+            s<sub>i</sub> = seats already allocated to party i
+        </div>
+        <p>This produces <strong style="color:var(--text)">more proportional outcomes</strong> than D'Hondt, particularly benefiting medium-sized parties. The jump from divisor 1 to 3 (rather than 1 to 2) makes it harder for large parties to claim second seats early.</p>
+        <p>Sainte-Lagu&euml; is used in Scandinavia (Norway, Sweden), New Zealand, Germany (Bundestag), Latvia, and Bosnia-Herzegovina.</p>
+        <div class="ref-callout">
+          <strong>In this simulator:</strong> Switch the allocation method dropdown to &ldquo;Sainte-Lagu&euml;&rdquo; and compare the Gallagher Index &mdash; you'll typically see a lower (more proportional) score than with D'Hondt.
+        </div>
+        <div class="ref-links">
+          <div class="ref-links-label">Resources</div>
+          <a class="ref-link" href="https://en.wikipedia.org/wiki/Sainte-Lagu%C3%AB_method" target="_blank"><span class="ref-link-icon">&#x2197;</span> Wikipedia &mdash; Sainte-Lagu&euml; method</a>
+          <a class="ref-link" href="https://en.wikipedia.org/wiki/Webster/Sainte-Lagu%C3%AB_method" target="_blank"><span class="ref-link-icon">&#x2197;</span> Wikipedia &mdash; Comparison of D'Hondt and Sainte-Lagu&euml;</a>
+        </div>
+      `
+    },
+    {
+      id: "hare",
+      title: "Hare / Largest Remainder Method",
+      tag: "math", tagLabel: "Math",
+      body: `
+        <p>The Hare method (or Hamilton method) uses a <strong style="color:var(--text)">quota-based</strong> approach rather than highest averages. It is the most intuitive PR method:</p>
+        <div class="ref-formula">
+          Step 1: Compute Hare quota
+            Q = total_votes / seats
+
+          Step 2: Each party gets &#x230A;V<sub>i</sub> / Q&#x230B; seats (integer part)
+
+          Step 3: Remaining seats go to the parties
+                  with the largest fractional remainders,
+                  one at a time, until all seats are filled.
+        </div>
+        <p>Hare tends to be <strong style="color:var(--text)">most favourable to small parties</strong> of the three methods available here. However, it can exhibit the &ldquo;Alabama paradox&rdquo; &mdash; adding seats can cause a party to <em>lose</em> a seat &mdash; which is why highest-averages methods are generally preferred for legislative elections.</p>
+        <div class="ref-callout">
+          <strong>In this simulator:</strong> The step-by-step explainer only shows round-by-round data for the highest-averages methods (D'Hondt and Sainte-Lagu&euml;). The Hare method computes all seats simultaneously via quotas and remainders.
+        </div>
+        <div class="ref-links">
+          <div class="ref-links-label">Resources</div>
+          <a class="ref-link" href="https://en.wikipedia.org/wiki/Largest_remainder_method" target="_blank"><span class="ref-link-icon">&#x2197;</span> Wikipedia &mdash; Largest remainder method</a>
+          <a class="ref-link" href="https://en.wikipedia.org/wiki/Hare_quota" target="_blank"><span class="ref-link-icon">&#x2197;</span> Wikipedia &mdash; Hare quota</a>
+          <a class="ref-link" href="https://en.wikipedia.org/wiki/Alabama_paradox" target="_blank"><span class="ref-link-icon">&#x2197;</span> Wikipedia &mdash; Alabama paradox</a>
+        </div>
+      `
+    },
+    {
+      id: "swing",
+      title: "Uniform National Swing Model",
+      tag: "math", tagLabel: "Math",
+      body: `
+        <p>When you adjust the vote share sliders, the simulator needs to estimate how that national change affects each of the 16 constituencies. It uses a <strong style="color:var(--text)">uniform national swing (UNS)</strong> model:</p>
+        <div class="ref-formula">
+          For each party p in constituency c:
+
+            delta<sub>p</sub>    = national<sub>p</sub> &minus; baseline_national<sub>p</sub>
+            local_new<sub>p,c</sub> = local_baseline<sub>p,c</sub> + delta<sub>p</sub>
+
+          Then clamp all values to &ge; 0.1 and
+          renormalize to sum to 100%.
+        </div>
+        <p>For example, if you increase Labour from 38.4% to 48.4% nationally (+10pp), every constituency's Labour vote goes up by 10 percentage points, then all shares are rescaled so they sum to 100%.</p>
+        <div class="ref-callout">
+          <strong>Limitation:</strong> In practice, swings are <em>not</em> uniform. Wales has significant regional variation &mdash; the south Wales valleys behave very differently from rural mid-Wales or the north-east. UNS is a first approximation. More sophisticated models use regional polling or demographic regression, but require much more data.
+        </div>
+        <div class="ref-links">
+          <div class="ref-links-label">Resources</div>
+          <a class="ref-link" href="https://en.wikipedia.org/wiki/Swing_(politics)#Uniform_national_swing" target="_blank"><span class="ref-link-icon">&#x2197;</span> Wikipedia &mdash; Uniform national swing</a>
+          <a class="ref-link" href="https://en.wikipedia.org/wiki/Swingometer" target="_blank"><span class="ref-link-icon">&#x2197;</span> Wikipedia &mdash; Swingometer</a>
+        </div>
+      `
+    },
+    {
+      id: "baseline",
+      title: "Constituency Baseline Data",
+      tag: "data", tagLabel: "Data",
+      body: `
+        <p>The 16 constituency baselines are estimated from the <strong style="color:var(--text)">2021 Senedd election</strong> results, adjusted to the new paired-constituency boundaries created by the reform act. Since the old Senedd used a different electoral system (40 FPTP + 20 regional list), the mapping to new boundaries involves approximation.</p>
+        <p>The baselines attempt to represent what the 2021 vote distribution would have looked like under the new 16-constituency map. This involves:</p>
+        <p>&bull; Mapping old constituency-level FPTP results to the new boundaries<br>
+           &bull; Incorporating the regional list vote for proportional parties<br>
+           &bull; Normalizing to ensure consistency</p>
+        <div class="ref-callout">
+          <strong>Audit note:</strong> You can inspect the raw baseline data for any constituency by selecting it in the &ldquo;Constituency Breakdown&rdquo; card and comparing the &ldquo;Local %&rdquo; column with the 2021 Baseline preset active (which uses zero swing).
+        </div>
+        <div class="ref-links">
+          <div class="ref-links-label">Resources</div>
+          <a class="ref-link" href="https://en.wikipedia.org/wiki/2021_Senedd_election" target="_blank"><span class="ref-link-icon">&#x2197;</span> Wikipedia &mdash; 2021 Senedd election</a>
+          <a class="ref-link" href="https://www.cardiff.ac.uk/wales-governance-centre" target="_blank"><span class="ref-link-icon">&#x2197;</span> Wales Governance Centre, Cardiff University</a>
+          <a class="ref-link" href="https://senedd.wales/senedd-business/legislation/senedd-cymru-members-and-elections-act/" target="_blank"><span class="ref-link-icon">&#x2197;</span> Senedd &mdash; Members and Elections Act details</a>
+        </div>
+      `
+    },
+    {
+      id: "presets",
+      title: "Preset Scenarios &amp; Data Sources",
+      tag: "data", tagLabel: "Data",
+      body: `
+        <p>The preset buttons load specific vote share configurations into the sliders. Here is what each is based on:</p>
+        <table class="ref-table-mini">
+          <thead><tr><th>Preset</th><th>Source</th></tr></thead>
+          <tbody>
+            <tr><td>2021 Baseline</td><td>Regional list vote shares from the 2021 Senedd election, which is the closest proxy for closed-list PR preferences</td></tr>
+            <tr><td>2024 General Election</td><td>2024 UK General Election results for Welsh constituencies, converted to Senedd party groupings</td></tr>
+            <tr><td>Recent Polling Avg</td><td>Composite of recent Welsh political barometer polls</td></tr>
+            <tr><td>YouGov Jan 2026</td><td>YouGov Welsh political poll, January 2026</td></tr>
+            <tr><td>Hypotheticals</td><td>Illustrative scenarios to explore edge cases and stress-test the model</td></tr>
+          </tbody>
+        </table>
+        <div class="ref-callout">
+          <strong>Note:</strong> Polling data and general election results measure Westminster voting intent, which may differ from Senedd voting intent. Voters sometimes &ldquo;split tickets&rdquo; between devolved and UK elections, especially in Wales where Plaid Cymru tends to perform better in Senedd elections than in UK elections.
+        </div>
+        <div class="ref-links">
+          <div class="ref-links-label">Resources</div>
+          <a class="ref-link" href="https://en.wikipedia.org/wiki/2024_United_Kingdom_general_election_in_Wales" target="_blank"><span class="ref-link-icon">&#x2197;</span> Wikipedia &mdash; 2024 UK general election in Wales</a>
+          <a class="ref-link" href="https://www.electoralcalculus.co.uk/blogs/ec_senedd_20240829.html" target="_blank"><span class="ref-link-icon">&#x2197;</span> Electoral Calculus &mdash; Senedd projections</a>
+        </div>
+      `
+    },
+    {
+      id: "hemicycle",
+      title: "Hemicycle (Parliament Visualization)",
+      tag: "viz", tagLabel: "Visualization",
+      body: `
+        <p>The hemicycle is a semicircular seating chart, a conventional way to depict parliamentary compositions (used by the European Parliament, French National Assembly, etc.).</p>
+        <p><strong style="color:var(--text)">How it's drawn:</strong></p>
+        <p>&bull; Seats are arranged in <strong style="color:var(--text)">6 concentric rows</strong> from inner (radius 100px) to outer (radius 280px)<br>
+           &bull; Each row holds seats proportional to its arc length<br>
+           &bull; Parties are <strong style="color:var(--text)">sorted left-to-right by ideology score</strong>: Greens (2.5) &rarr; Plaid Cymru (3.0) &rarr; Labour (3.5) &rarr; Lib Dems (5.0) &rarr; Other (5.0) &rarr; Conservatives (7.0) &rarr; Reform (8.5)<br>
+           &bull; The vertical dashed line marks the <strong style="color:var(--text)">majority threshold</strong> (49 seats)</p>
+        <div class="ref-callout">
+          <strong>Ideology scores</strong> are approximate left-right placements on a 0&ndash;10 scale used purely for visual ordering. They do not affect any calculations. Reasonable people may disagree about exact placements.
+        </div>
+        <div class="ref-links">
+          <div class="ref-links-label">Resources</div>
+          <a class="ref-link" href="https://en.wikipedia.org/wiki/Hemicycle" target="_blank"><span class="ref-link-icon">&#x2197;</span> Wikipedia &mdash; Hemicycle (architecture &amp; politics)</a>
+          <a class="ref-link" href="https://en.wikipedia.org/wiki/Left%E2%80%93right_political_spectrum" target="_blank"><span class="ref-link-icon">&#x2197;</span> Wikipedia &mdash; Left&ndash;right political spectrum</a>
+        </div>
+      `
+    },
+    {
+      id: "table",
+      title: "Results Table",
+      tag: "context", tagLabel: "Context",
+      body: `
+        <p>The results table shows a party-by-party breakdown of the simulation:</p>
+        <table class="ref-table-mini">
+          <thead><tr><th>Column</th><th>Meaning</th></tr></thead>
+          <tbody>
+            <tr><td><strong style="color:var(--text)">Vote %</strong></td><td>The national vote share (normalized to 100% from your slider inputs)</td></tr>
+            <tr><td><strong style="color:var(--text)">Seats</strong></td><td>Total seats won across all 16 constituencies</td></tr>
+            <tr><td><strong style="color:var(--text)">Seat %</strong></td><td>Percentage of the 96 seats held by this party</td></tr>
+            <tr><td><strong style="color:var(--text)">+/&minus;</strong></td><td>The difference between Seat % and Vote % in percentage points. Blue/positive = over-represented; red/negative = under-represented</td></tr>
+          </tbody>
+        </table>
+        <p>In a perfectly proportional system, the +/&minus; column would be zero for every party. In practice, rounding effects, constituency boundaries, and the allocation method create small discrepancies. These are precisely what the disproportionality metrics measure.</p>
+      `
+    },
+    {
+      id: "charts",
+      title: "Bar Chart &amp; Doughnut Chart",
+      tag: "viz", tagLabel: "Visualization",
+      body: `
+        <p><strong style="color:var(--text)">Bar chart (Vote % vs Seat %)</strong>: For each party, two bars are shown side by side. The transparent bar is the vote share; the solid bar is the seat share. When they're equal, the system is perfectly proportional for that party. Mismatches reveal the &ldquo;mechanical effect&rdquo; of the electoral system.</p>
+        <p><strong style="color:var(--text)">Doughnut chart (Seat Distribution)</strong>: Shows the composition of the 96-seat Senedd at a glance. The centre hole is a convention for readability &mdash; it makes it easier to compare segment sizes than a full pie chart.</p>
+        <p>Both charts are rendered with <strong style="color:var(--text)">Chart.js 4.4.1</strong>, an open-source JavaScript charting library.</p>
+        <div class="ref-links">
+          <div class="ref-links-label">Resources</div>
+          <a class="ref-link" href="https://www.chartjs.org/docs/latest/" target="_blank"><span class="ref-link-icon">&#x2197;</span> Chart.js documentation</a>
+          <a class="ref-link" href="https://en.wikipedia.org/wiki/Mechanical_and_psychological_effects_of_electoral_systems" target="_blank"><span class="ref-link-icon">&#x2197;</span> Wikipedia &mdash; Mechanical effects of electoral systems</a>
+        </div>
+      `
+    },
+    {
+      id: "disprop",
+      title: "Disproportionality Bars",
+      tag: "viz", tagLabel: "Visualization",
+      body: `
+        <p>This visualization shows the <strong style="color:var(--text)">seat % &minus; vote %</strong> difference for each party as a horizontal bar chart centred on zero:</p>
+        <p>&bull; <strong style="color:var(--accent)">Blue bars extending right</strong> = the party is over-represented (has a larger share of seats than votes)<br>
+           &bull; <strong style="color:#f85149">Red bars extending left</strong> = the party is under-represented (has a smaller share of seats than votes)<br>
+           &bull; The <strong style="color:var(--text)">centre line</strong> = perfect proportionality (seat % equals vote %)</p>
+        <p>The scale adapts automatically to the maximum discrepancy in the current simulation. Under D'Hondt with a magnitude of 6, you'll typically see large parties slightly over-represented and small parties slightly under-represented.</p>
+      `
+    },
+    {
+      id: "gallagher",
+      title: "Gallagher Index (Least Squares Index)",
+      tag: "math", tagLabel: "Math",
+      body: `
+        <p>The Gallagher Index (GI), introduced by Michael Gallagher in 1991, is the most widely used measure of <strong style="color:var(--text)">electoral disproportionality</strong>. It aggregates how far each party's seat share deviates from its vote share:</p>
+        <div class="ref-formula">
+          GI = &radic;( &frac12; &sum;<sub>i</sub> (v<sub>i</sub> &minus; s<sub>i</sub>)&sup2; )
+
+          where:
+            v<sub>i</sub> = vote percentage for party i
+            s<sub>i</sub> = seat percentage for party i
+        </div>
+        <p>The squaring means large deviations are penalized more than small ones (unlike the simple sum of differences, the Loosemore-Hanby index). The &frac12; and square root rescale the result to the same units as the input percentages.</p>
+        <table class="ref-table-mini">
+          <thead><tr><th>GI Range</th><th>Interpretation</th><th>Typical Systems</th></tr></thead>
+          <tbody>
+            <tr><td style="color:#3fb950;font-weight:600;">&lt; 4</td><td>Highly proportional</td><td>Scandinavia, Netherlands, New Zealand</td></tr>
+            <tr><td style="color:#d29922;font-weight:600;">4 &ndash; 8</td><td>Moderate distortion</td><td>Spain, Ireland, Japan</td></tr>
+            <tr><td style="color:#f85149;font-weight:600;">&gt; 8</td><td>Significant distortion</td><td>UK (FPTP), USA, France</td></tr>
+          </tbody>
+        </table>
+        <div class="ref-callout">
+          <strong>In this simulator:</strong> The Gallagher Index is computed from the national-level vote % and seat % columns. It is colour-coded green/yellow/red based on the thresholds above.
+        </div>
+        <div class="ref-links">
+          <div class="ref-links-label">Resources</div>
+          <a class="ref-link" href="https://en.wikipedia.org/wiki/Gallagher_index" target="_blank"><span class="ref-link-icon">&#x2197;</span> Wikipedia &mdash; Gallagher index</a>
+          <a class="ref-link" href="https://www.tcd.ie/Political_Science/people/michael_gallagher/ElSystems/Docts/ElectionIndices.pdf" target="_blank"><span class="ref-link-icon">&#x2197;</span> Gallagher's election indices dataset (Trinity College Dublin)</a>
+          <a class="ref-link" href="https://en.wikipedia.org/wiki/Loosemore%E2%80%93Hanby_index" target="_blank"><span class="ref-link-icon">&#x2197;</span> Wikipedia &mdash; Loosemore-Hanby index (alternative measure)</a>
+        </div>
+      `
+    },
+    {
+      id: "enp",
+      title: "Effective Number of Parties (ENP)",
+      tag: "math", tagLabel: "Math",
+      body: `
+        <p>The Effective Number of Parties (ENP), introduced by Laakso &amp; Taagepera in 1979, measures <strong style="color:var(--text)">political fragmentation</strong>. It tells you &ldquo;how many equal-sized parties would produce this level of fragmentation?&rdquo;</p>
+        <div class="ref-formula">
+          N = 1 / &sum;<sub>i</sub> p<sub>i</sub>&sup2;
+
+          where:
+            p<sub>i</sub> = fractional share for party i
+                   (e.g., 0.35 for 35%)
+        </div>
+        <p>This simulator shows two ENP values:</p>
+        <p>&bull; <strong style="color:var(--text)">ENP (Votes)</strong> &mdash; computed from vote shares, measuring how fragmented voter preferences are<br>
+           &bull; <strong style="color:var(--text)">ENP (Seats)</strong> &mdash; computed from seat shares, measuring how fragmented the legislature is</p>
+        <p>The <strong style="color:var(--text)">fragmentation reduction</strong> is the difference: ENP(votes) &minus; ENP(seats). A positive number means the electoral system is concentrating representation into fewer effective parties than voters expressed. A large gap suggests the system is mechanically suppressing small parties.</p>
+        <div class="ref-callout">
+          <strong>Example:</strong> If two parties each have 50%, ENP = 1/(0.5&sup2; + 0.5&sup2;) = 1/0.5 = 2.0. If one party dominates at 80% and another has 20%, ENP = 1/(0.64 + 0.04) = 1.47 &mdash; effectively a &ldquo;one-and-a-half party&rdquo; system.
+        </div>
+        <div class="ref-links">
+          <div class="ref-links-label">Resources</div>
+          <a class="ref-link" href="https://en.wikipedia.org/wiki/Effective_number_of_parties" target="_blank"><span class="ref-link-icon">&#x2197;</span> Wikipedia &mdash; Effective number of parties</a>
+          <a class="ref-link" href="https://doi.org/10.1177/001041407900120101" target="_blank"><span class="ref-link-icon">&#x2197;</span> Laakso &amp; Taagepera (1979) &mdash; Original paper (DOI)</a>
+        </div>
+      `
+    },
+    {
+      id: "constituency",
+      title: "Constituency Breakdown &amp; D'Hondt Explainer",
+      tag: "context", tagLabel: "Context",
+      body: `
+        <p>The <strong style="color:var(--text)">constituency breakdown</strong> lets you inspect results at the local level:</p>
+        <p>&bull; <strong style="color:var(--text)">All Constituencies (overview)</strong> &mdash; a summary table showing how many seats each party won in each of the 16 constituencies. This is useful for spotting regional patterns.<br>
+           &bull; <strong style="color:var(--text)">Individual constituency</strong> &mdash; shows the local vote shares (after uniform swing is applied) and the resulting seat allocation, displayed as coloured badges.</p>
+        <p>The <strong style="color:var(--text)">D'Hondt Step-by-Step</strong> table (available when a single constituency is selected and D'Hondt is the allocation method) shows the quotient for every party in every round. The highest quotient is highlighted &mdash; that party wins the seat. After 6 rounds, all seats in the constituency are filled.</p>
+        <div class="ref-callout">
+          <strong>Audit tip:</strong> To verify a seat allocation, check that in each round the highlighted cell genuinely has the highest value in its row. You can also manually compute V/(s+1) for any party to confirm.
+        </div>
+      `
+    },
+    {
+      id: "coalition",
+      title: "Coalition Builder",
+      tag: "context", tagLabel: "Context",
+      body: `
+        <p>The coalition builder lets you select parties and see whether their combined seat count reaches the <strong style="color:var(--text)">majority threshold of 49 seats</strong> (&#8968;96/2&#8969; + 1).</p>
+        <p>The horizontal bar shows each party's share of the 96 seats. Selected (in-coalition) parties are shown at full opacity; non-coalition parties are faded. The threshold marker at 50% indicates the majority line.</p>
+        <p>Coalition building is a key feature of PR systems, since single-party majorities are rare. Common considerations include:</p>
+        <p>&bull; <strong style="color:var(--text)">Minimum winning coalition</strong> &mdash; the smallest combination that reaches majority<br>
+           &bull; <strong style="color:var(--text)">Ideological compatibility</strong> &mdash; parties closer on the left-right spectrum are more likely to cooperate<br>
+           &bull; <strong style="color:var(--text)">Surplus seats</strong> &mdash; the &ldquo;+N&rdquo; shown when a coalition exceeds majority indicates its cushion for rebellions or by-election losses</p>
+        <div class="ref-links">
+          <div class="ref-links-label">Resources</div>
+          <a class="ref-link" href="https://en.wikipedia.org/wiki/Coalition_government" target="_blank"><span class="ref-link-icon">&#x2197;</span> Wikipedia &mdash; Coalition government</a>
+          <a class="ref-link" href="https://en.wikipedia.org/wiki/Minimum_winning_coalition" target="_blank"><span class="ref-link-icon">&#x2197;</span> Wikipedia &mdash; Minimum winning coalition</a>
+          <a class="ref-link" href="https://en.wikipedia.org/wiki/Government_of_Wales" target="_blank"><span class="ref-link-icon">&#x2197;</span> Wikipedia &mdash; Government of Wales</a>
+        </div>
+      `
+    },
+    {
+      id: "normalization",
+      title: "Vote Share Normalization",
+      tag: "math", tagLabel: "Math",
+      body: `
+        <p>The sliders allow you to set any combination of vote shares, which may not sum to exactly 100%. Before calculation, all shares are <strong style="color:var(--text)">normalized</strong>:</p>
+        <div class="ref-formula">
+          normalized<sub>i</sub> = (raw<sub>i</sub> / &sum; raw<sub>j</sub>) &times; 100
+
+          The total indicator in the sidebar shows green
+          when within 0.5pp of 100%, red otherwise.
+        </div>
+        <p>This means the <em>relative proportions</em> between parties are what matter, not the absolute numbers. Setting Labour to 40% and all others to 10% each (total: 100%) produces identical results to Labour at 20% and all others at 5% (total: 50%) &mdash; both normalize to the same ratios.</p>
+        <div class="ref-callout">
+          <strong>Implication:</strong> To model a scenario, focus on getting the <em>ratios</em> between parties right. The normalization handles the rest.
+        </div>
+      `
+    },
+    {
+      id: "limits",
+      title: "Limitations &amp; Caveats",
+      tag: "context", tagLabel: "Context",
+      body: `
+        <p>This simulator is an <strong style="color:var(--text)">educational tool</strong>, not an election forecast. Key limitations:</p>
+        <p><strong style="color:var(--text)">1. Uniform swing is a simplification.</strong> Real electoral shifts vary by region, demographics, and local factors. The model cannot capture Labour losing votes in post-industrial valleys while gaining in Cardiff suburbs.</p>
+        <p><strong style="color:var(--text)">2. Boundary approximations.</strong> The new Senedd constituencies don't exist yet for real elections. Baselines are estimates from 2021 data mapped to new boundaries.</p>
+        <p><strong style="color:var(--text)">3. Duverger's law effects.</strong> Voters behave differently under different electoral systems. A switch from mixed-member to pure PR may change tactical voting patterns. Parties that were &ldquo;wasted votes&rdquo; under FPTP may gain support under PR.</p>
+        <p><strong style="color:var(--text)">4. No candidate effects.</strong> Closed-list PR removes the personal vote, but party list composition and candidate quality still matter for turnout and marginal preferences.</p>
+        <p><strong style="color:var(--text)">5. No turnout modelling.</strong> The simulator assumes uniform turnout effects. In practice, differential turnout across constituencies significantly affects results.</p>
+        <div class="ref-links">
+          <div class="ref-links-label">Resources</div>
+          <a class="ref-link" href="https://en.wikipedia.org/wiki/Duverger%27s_law" target="_blank"><span class="ref-link-icon">&#x2197;</span> Wikipedia &mdash; Duverger's law</a>
+          <a class="ref-link" href="https://en.wikipedia.org/wiki/Tactical_voting" target="_blank"><span class="ref-link-icon">&#x2197;</span> Wikipedia &mdash; Tactical voting</a>
+          <a class="ref-link" href="https://en.wikipedia.org/wiki/Proportional_representation" target="_blank"><span class="ref-link-icon">&#x2197;</span> Wikipedia &mdash; Proportional representation (overview)</a>
+          <a class="ref-link" href="https://aceproject.org/ace-en/topics/es/esd/esd02/esd02d" target="_blank"><span class="ref-link-icon">&#x2197;</span> ACE Project &mdash; Proportional representation systems</a>
+        </div>
+      `
+    },
+  ];
+
+  document.getElementById("refPaneBody").innerHTML = `
+    <div class="ref-pane-intro">
+      This reference pane explains every feature, formula, and visualization in the simulator so you can fully audit what you're seeing. Expand any section below. External links open in a new tab.
+    </div>
+  ` + sections.map(s => `
+    <div class="ref-section">
+      <div class="ref-section-toggle" onclick="toggleRefSection('${s.id}')">
+        <span class="ref-arrow" id="refarrow-${s.id}">&#x25B8;</span>
+        <span>${s.title}</span>
+        <span class="ref-section-tag ref-tag-${s.tag}">${s.tagLabel}</span>
+      </div>
+      <div class="ref-section-body" id="refbody-${s.id}">${s.body}</div>
+    </div>
+  `).join("");
+}
+
+// ================================================================
+// INIT
+// ================================================================
+function init() {
+  buildToggleChips();
+  applyVisibility();
+  buildVoteInputs();
+  buildPresets();
+  buildMethodology();
+  buildRefPane();
+  calculate();
+
+  // Re-render on resize so mobile/desktop layouts swap
+  let resizeTimer;
+  window.addEventListener("resize", () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => { if (results) renderAll(); }, 200);
+  });
+}
+
+init();
+</script>
+</body>
+</html>
